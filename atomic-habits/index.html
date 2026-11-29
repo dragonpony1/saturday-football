@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atomic Habits Workbook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#a8582b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+/* VOICE: a student workbook — encouraging, plain, school-like
+   IDEA: the Dirt Road Academy print workbook, rebuilt as a tap-and-type notebook
+   PICTURE: the mission tracker on the cover; each mission a page of writing cards
+   COLOUR and TYPE: the workbook's own rust, sand and charcoal; Oswald headings, Source Sans body
+   LAYOUT: one calm column, sticky mission bar, big tap targets for phone and iPad */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbf7f1,#191614);--card:light-dark(#fff,#24201d);--ink:light-dark(#26221f,#f1e9df);
+--mute:light-dark(#6d655d,#b4a99c);--rust:light-dark(#a8582b,#e08a57);--sand:light-dark(#f2e3cc,#3a2f26);
+--line:light-dark(#e4d9cb,#3b3430);--ok:light-dark(#2f6b3a,#7cc58a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.brand,.btn,.tab{font-family:Oswald,Impact,sans-serif;text-transform:uppercase;letter-spacing:.01em}
+h1{font-size:clamp(40px,11vw,64px);line-height:1;margin:6px 0 10px}
+h2{font-size:30px;line-height:1.1;margin:4px 0 8px}
+h3{font-size:19px;margin:0 0 6px;color:var(--rust)}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px 80px}
+header.top{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg)}
+.bar{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:6px;padding:8px 12px;overflow-x:auto}
+.brand{flex:none;font-size:15px;white-space:nowrap;margin-right:auto;padding-right:8px}
+@media(max-width:600px){.brand{display:none}.bar{justify-content:space-between;gap:2px;padding:8px 6px}.tab{padding:0 7px;min-width:40px;font-size:14px}}
+.tab{flex:none;min-width:44px;height:40px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:15px;padding:0 10px;cursor:pointer}
+.tab[aria-current=true]{background:var(--rust);color:#fff}
+.tab .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#7cc58a;margin-left:4px;vertical-align:middle}
+.hero{background:var(--rust);color:#fff;margin:0 -16px;padding:28px 20px 26px}
+.hero p{margin:0;opacity:.95}
+.kick{font-family:Oswald,sans-serif;font-size:14px;opacity:.9}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
+.callout{background:var(--sand);border-left:5px solid var(--rust);border-radius:10px;padding:12px 14px;margin:12px 0}
+.callout b{font-family:Oswald,sans-serif;text-transform:uppercase;font-weight:500}
+label.f{display:block;font-weight:600;margin:10px 0 4px}
+input[type=text],input[type=date],input[type=number],textarea{width:100%;font:16px/1.5 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:130px;resize:vertical}
+textarea.big{min-height:260px}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--rust);outline-offset:1px}
+.q{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px}
+.num{font:700 26px/1 Oswald,sans-serif;color:var(--rust)}
+.qt{font-weight:600;margin:0 0 8px}
+.wc{font-size:13px;color:var(--mute);text-align:right;margin-top:2px}
+.key{display:none;margin-top:10px;background:var(--sand);border-radius:10px;padding:10px 12px;font-size:15px}
+.show-key .key{display:block}
+.key b{color:var(--rust)}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:10px 0;cursor:pointer;font-weight:600}
+.chk input{width:24px;height:24px;flex:none;accent-color:var(--rust);margin-top:1px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:10px;border:0;background:var(--rust);color:#fff;font-size:17px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--rust);border:2px solid var(--rust)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.hint{font-size:14px;color:var(--mute)}
+.mlist{display:grid;gap:10px;margin:16px 0}
+.mi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;text-align:left;color:inherit;font:inherit;width:100%}
+.mi .n{font:700 28px/1 Oswald,sans-serif;color:var(--rust);width:36px;text-align:center}
+.mi .t{font:600 19px/1.2 Oswald,sans-serif;text-transform:uppercase}
+.mi .s{font-size:14px;color:var(--mute)}
+.meter{height:8px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:6px}
+.meter i{display:block;height:100%;background:var(--rust);transition:width .4s}
+.pct{font:600 15px Oswald,sans-serif;color:var(--mute)}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:12px;border:1.5px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
+.opt input{width:22px;height:22px;flex:none;accent-color:var(--rust)}
+.opt:has(input:checked){border-color:var(--rust);background:var(--sand)}
+.sc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin:8px 0}
+.seg{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{width:44px;height:44px;border:0;background:var(--bg);color:var(--ink);font:700 20px Oswald,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--rust);color:#fff}
+.score{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.score input{text-align:right}
+.total{font:700 34px Oswald,sans-serif;color:var(--rust);text-align:right}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+.saved{font-size:13px;color:var(--ok);margin-left:6px}
+details summary{cursor:pointer;font-weight:600;padding:8px 0}
+.status{max-width:760px;margin:0 auto;padding:6px 16px;font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center;justify-content:space-between}
+.status .s.ok{color:var(--ok)}.status .s.warn{color:#c0392b;font-weight:600}
+.banner{background:var(--sand);border-bottom:2px solid var(--rust);padding:10px 16px;display:flex;gap:10px;align-items:center;justify-content:center;font-weight:600}
+.banner.hidden,.hidden{display:none}
+.mini{min-height:40px;padding:0 14px;font-size:15px}
+.link{background:none;border:0;color:var(--rust);font:inherit;font-weight:600;cursor:pointer;padding:6px 0;min-height:40px}
+.gate{max-width:480px;margin:40px auto}
+.who{display:grid;gap:8px;margin:12px 0}
+footer{text-align:center;font-size:13px;color:var(--mute);padding:20px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="banner hidden" id="newVer">A new version is ready. <button class="btn mini" onclick="location.reload()">Refresh</button></div>
+<header class="top"><nav class="bar" id="nav" aria-label="Sections"></nav></header>
+<div class="status" id="status"><span id="who"></span><span class="s" id="sync"></span></div>
+<main class="wrap" id="app"></main>
+<footer id="ver"></footer>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const M=[
+{t:"Habit Basics",read:"Introduction + Chapters 1–3",obj:"Understand why tiny changes produce remarkable results, why systems beat goals, and how your identity shapes every habit you build.",
+qs:["What does James Clear mean when he calls habits 'atomic'? Give both meanings of the word he uses.",
+"Clear says a 1% improvement every day for one year produces a result that is roughly how many times better than where you started? What is the term he uses for this effect?",
+"What is the difference between 'outcome-based habits' and 'identity-based habits'? Which does Clear recommend, and why?",
+"Clear argues that goals and systems are different things. Explain the difference in your own words and give one example of each from the book.",
+"What are the four stages of the Habit Loop? List them in order and briefly explain what each one means."],
+keys:["'Atomic' has two meanings Clear uses intentionally: (1) extremely small — an atom is the tiniest unit of matter, so an atomic habit is a tiny, small habit; and (2) the source of enormous energy — atomic energy is massively powerful. The idea is that tiny habits are the building blocks of remarkable results.",
+"A 1% improvement every day for one year results in being approximately 37 times better than where you started. Clear calls this the compounding effect of habits — small gains multiply over time.",
+"Outcome-based habits focus on what you want to achieve (lose 20 pounds, read 12 books). Identity-based habits focus on who you want to become (become someone who is healthy, become a reader). Clear recommends identity-based habits because behavior that aligns with your identity is self-reinforcing. You're not just chasing a goal, you're acting like the person you already believe yourself to be.",
+"A goal is a result you want to achieve. A system is the process that produces that result. Example: goal = win a championship; system = the daily practice and training habits. Clear argues that you should focus on systems because goals are temporary endpoints, while systems create lasting change.",
+"Cue: triggers a craving. Craving: motivates a response. Response: provides a reward. Reward: satisfies the craving and ultimately becomes associated with the cue. Cue and craving are the problem phase; response and reward are the solution phase."],
+bt:{mode:"choose",items:[
+"Clear says every action you take is a vote for the type of person you want to become. Think about a habit you currently have, good or bad. What kind of person does that habit 'vote' for? Is that who you want to be? What small habit could you start TODAY to begin voting for a better version of yourself?",
+"Clear argues that goals are less important than systems. Think about a goal you've had that you failed to reach. Looking back, did you have a real system (a set of daily behaviors) or just a goal? What would a system have looked like?",
+"Clear says the most powerful question to ask yourself is 'What would a [type of person] do?' For example: 'What would a healthy person eat for breakfast?' Pick an area of your life you want to improve and write out the identity statement you'd want to build toward. Then describe three small habits that person would have."]}},
+{t:"Behavior Change",read:"Chapters 4–9",obj:"Master the first two laws of behavior change: Make It Obvious and Make It Attractive. Understand how cues, cravings, and environment design shape your behavior without you realizing it.",
+qs:["Clear argues that one of our greatest challenges in changing habits is maintaining awareness of what we're actually doing in the first place. What is the name of the exercise / tool he recommends for gaining awareness of our behavior, and what does an example of it look like in your life?",
+"What is 'implementation intention' and how does it help habits stick? Give the specific formula Clear recommends.",
+"What is 'habit stacking'? Write out the formula Clear gives and create one original example of your own.",
+"Clear says environment is more powerful than motivation. Explain what he means and give one specific example of how he suggests changing your environment to make a good habit easier.",
+"What is 'temptation bundling'? Give an example from the book plus one example you could use in your own life."],
+keys:["Clear calls this the Habit Scorecard, and it's a simple list of everything you do by default each day: I wake up and check my phone, brush my teeth, go to the bathroom, wander to the pantry, etc. — through each step (in detail) that happens on autopilot.",
+"Implementation intention is a plan that states exactly when and where you will perform a habit. The formula is: 'I will [BEHAVIOR] at [TIME] in [LOCATION].' It works because it eliminates the decision-making in the moment (the behavior is pre-decided).",
+"Habit stacking links a new habit to an existing one. The formula is: 'After I [CURRENT HABIT], I will [NEW HABIT].' Original examples will vary. Key is that they are sequential and realistic.",
+"Clear argues that motivation is overrated and that environment shapes behavior more than willpower. Example: want to eat healthier? Put fruit on the counter where you can see it. Want to drink more water? Put a glass by the coffee machine. The cue (seeing the item) triggers the behavior automatically.",
+"Temptation bundling pairs a habit you need to do with something you want to do. Example from book: a woman allowed herself to watch Netflix only while exercising on the stationary bike. Personal examples will vary."],
+bt:{mode:"both",items:[
+"<b>Environment Design</b> (1 paragraph): Pick one habit you want to build, or one bad habit you want to break. Using Clear's idea that environment design beats willpower, describe specifically how you would redesign your physical space to make the good habit more obvious and easy, or the bad habit less visible and harder. Be specific: what would you move, add, remove, or change?",
+"<b>Your Habit Stack</b> (1 paragraph): Write a habit stack of at least 3 linked behaviors you could realistically do. Use the exact formula: 'After I [CURRENT HABIT], I will [NEW HABIT].' Then explain why you chose these particular habits and how they connect to the identity you want to build from Mission 1."]}},
+{t:"Make It Easy",read:"Chapters 10–15",obj:"Master the final two laws: Make It Easy and Make It Satisfying. Understand the decisive moment, the Two-Minute Rule, and why immediate rewards matter more than delayed ones.",
+qs:["What is the 'Two-Minute Rule'? Give one example from the book and one from your own life where you could apply it.",
+"What does Clear mean by 'decisive moments'? Give a specific example of a decisive moment and explain how it shapes the rest of the day.",
+"Why does Clear say the cardinal rule of behavior change is 'what is immediately rewarded is repeated'? Why is this a problem for habits that have delayed benefits (like saving money or exercising)?",
+"What are the four steps to break a bad habit? List them in order.",
+"How does Clear answer the question \"How long does it take to build a new habit?\""],
+keys:["The Two-Minute Rule says: when starting a new habit, it should take less than two minutes to do. Examples from book: 'Read before bed' becomes 'Read one page.' 'Run three miles' becomes 'Put on running shoes.' Personal examples will vary. The rule gets you started — starting is the hardest part.",
+"Decisive moments are small choices that determine the path of your next hours. Example: deciding whether to go to the gym after work. If you go home first, you probably won't go. That small decision (gym vs. home) shapes everything that follows. Habits create decisive moments dozens of times a day.",
+"What is immediately rewarded is repeated because the brain is wired for immediate feedback, not delayed consequences. This is a problem for healthy habits because the reward (being fit, having money, knowing the material) comes weeks or months later, while the sacrifice (going to the gym, not buying something, studying) is immediate.",
+"Make it invisible. Make it unattractive. Make it difficult. Make it unsatisfying.",
+"This is almost a trick question. Clear says that everyone wants to know how long it takes to build a new habit. But the correct question to ask is \"How many repetitions does it take to build a new habit?\" The frequency and repetition are what matter in habit formation, not time. There is nothing magical about time. It's all about the rate at which you perform the behavior."],
+bt:{mode:"both",items:[
+"<b>The Two-Minute Version</b> (1 paragraph): Pick a habit you've tried to start before and failed. Apply the Two-Minute Rule: shrink it down to a version so small it feels almost too easy. Write what the full habit is, what the Two-Minute version is, and honestly reflect: would the smaller version actually help you build the bigger habit over time? Why or why not?",
+"<b>Immediate Rewards Problem</b> (1 paragraph): Clear argues that most important habits (saving money, exercising, studying) have delayed rewards, which makes them hard to stick with. Pick one habit that matters to you but has delayed rewards. Design a small, immediate reward you could give yourself after doing it. Then explain: is this bribery, or is it smart habit design? What's the difference?"]}},
+{t:"The Final Stretch",read:"Chapters 16–20 + Conclusion",obj:"Understand how to find habits that fit your strengths, how to push past the plateau of latent potential, and what Clear says about the true purpose of building habits in the first place.",
+qs:["What is a 'habit tracker' and why does Clear recommend it? What is the most important rule he gives for using one?",
+"Clear says 'never miss twice.' What does he mean, and why is this rule more important than never missing at all?",
+"What is the 'Goldilocks Rule'? Describe it (or sketch it on paper). Why does Clear say staying in the Goldilocks Zone is the key to maintaining motivation long-term?",
+"What does Clear say is the downside of building good habits? How can habits make us worse over time if we're not careful?",
+"What is the difference between Motion and Action, according to Clear? What effect (or perceived effect) does each have on us, and which matters most?"],
+keys:["A habit tracker is a simple record of whether you performed your habit (marking an X on a calendar, using an app, etc.). Clear recommends it because measuring creates a visual signal of progress and its own reward. The most important rule: never miss twice.",
+"Never miss twice means that while skipping a habit once is a normal mistake, skipping it twice marks the beginning of a new, non-productive pattern.",
+"The Goldilocks Rule says humans experience peak motivation when working on tasks that are right at the edge of their current abilities: not too easy (boring), not too hard (overwhelming). The Goldilocks Zone is where difficulty and ability roughly match. This zone generates flow and sustained motivation.",
+"The downside of habits is that they become so automatic that we stop paying attention and therefore stop improving. Habits reduce cognitive load, which is mostly good, but if you never review and adjust, you plateau. Clear recommends periodic reflection and review to keep growing.",
+"Motion is planning, strategizing, learning — preparing to act. Action is actually performing the behavior. Motion feels productive but doesn't produce outcomes. Example: researching diets (motion) vs. actually eating better (action). Clear says motion is often a form of procrastination. Action is what matters."],
+bt:{mode:"m4",items:[
+"<b>Your Habit Scorecard</b> (list + 1 paragraph): Clear suggests doing a 'Habits Scorecard': writing out your daily behaviors and marking each one as positive (+), negative (–), or neutral (=). List 5–6 things you do most days and rate each one. Then write one paragraph reflecting on what you noticed. Were there any surprises? Any habits you rated as neutral that might actually be negative (or positive)?",
+"<b>Letter to Your Future Self</b> (2 paragraphs): You're 25 years old. Over the last several years, you've been intentional about your habits — building systems instead of just setting goals. Write a letter from your 25-year-old self back to your current self. Include: (1) one habit you built that changed everything, (2) one bad habit you successfully broke and how, and (3) one piece of advice from Clear's book that helped you most."]}}];
+
+const VERSION="1.0";
+const cfg=window.AH_CONFIG||{};
+const db=(cfg.supabaseUrl&&cfg.supabaseAnonKey&&window.supabase)?window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey):null;
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const norm=s=>(s||"").trim().toLowerCase();
+const fresh=()=>({a:{},c:{},sc:Array.from({length:6},()=>({b:"",r:""})),p:{}});
+const fix=o=>{o=o||{};o.a=o.a||{};o.c=o.c||{};o.sc=o.sc||fresh().sc;o.p=o.p||{};return o};
+let student=ls.get("ahStudent")||"",S=fresh(),dirty=false,saveT,saving=false,live=false;
+const syncEl=()=>document.getElementById("sync");
+function setSync(t,cls){const e=syncEl();e.textContent=t;e.className="s "+(cls||"")}
+const localKey=()=>"ahData:"+norm(student);
+function save(){
+  dirty=true;ls.set(localKey(),JSON.stringify(S));
+  clearTimeout(saveT);setSync("Saving…");
+  saveT=setTimeout(push,900);
+}
+async function push(){
+  if(!db){setSync("Not connected: saved on this device only","warn");return}
+  if(saving){saveT=setTimeout(push,600);return}
+  saving=true;dirty=false;
+  const {error}=await db.from("ah_workbook").upsert({student:norm(student),name:student.trim(),data:S,updated_at:new Date().toISOString()});
+  saving=false;
+  if(error){dirty=true;setSync("Couldn't save online — will retry","warn");saveT=setTimeout(push,5000)}
+  else{live=true;setSync("Saved online ✓","ok")}
+}
+async function load(){
+  let local=null;try{local=JSON.parse(ls.get(localKey())||"null")}catch(e){}
+  S=fix(local);
+  if(!db){setSync("Not connected: saved on this device only","warn");return}
+  setSync("Loading…");
+  const {data,error}=await db.from("ah_workbook").select("data").eq("student",norm(student)).maybeSingle();
+  if(error){setSync("Can't reach the server: saved on this device","warn");return}
+  live=true;
+  if(data&&data.data){S=fix(data.data);ls.set(localKey(),JSON.stringify(S));setSync("Live ✓","ok")}
+  else if(local){await push()}
+  else setSync("Live ✓","ok");
+}
+window.addEventListener("beforeunload",e=>{if(dirty){push();e.preventDefault()}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&dirty){clearTimeout(saveT);push()}
+  if(document.visibilityState==="visible"){checkVer();if(student&&!dirty){const before=JSON.stringify(S);load().then(()=>{if(JSON.stringify(S)!==before)render()})}}});
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const words=s=>(s||"").trim().split(/\s+/).filter(Boolean).length;
+const app=document.getElementById("app"),nav=document.getElementById("nav"),toast=document.getElementById("toast");
+const say=t=>{toast.textContent=t;toast.classList.add("on");setTimeout(()=>toast.classList.remove("on"),1800)};
+
+const btIds=i=>M[i].bt.mode==="choose"?["m1b"]:[`m${i+1}b1`,`m${i+1}b2`];
+function prog(i){
+  const ids=[0,1,2,3,4].map(q=>`m${i+1}q${q+1}`).concat(btIds(i));
+  let done=ids.filter(id=>words(S.a[id])>0).length,tot=ids.length;
+  if(i===3){tot++;if(S.sc.filter(r=>r.b.trim()&&r.r).length>=5)done++}
+  return Math.round(done/tot*100);
+}
+const essayDone=()=>!!S.c.essay;
+
+function renderNav(v){
+  const tabs=[["home","Start"],["m1","1"],["m2","2"],["m3","3"],["m4","4"],["essay","Essay"],["finish","Finish"]];
+  nav.innerHTML=`<span class="brand">Dirt Road Academy</span>`+tabs.map(([h,l],k)=>{
+    const d=(k>=1&&k<=4&&prog(k-1)===100)||(h==="essay"&&essayDone());
+    return `<button class="tab" data-go="${h}" aria-current="${v===h}" aria-label="${k>=1&&k<=4?"Mission "+l:l}">${l}${d?'<span class="dot"></span>':''}</button>`}).join("");
+}
+
+const ta=(id,cls="")=>`<textarea id="${id}" data-a="${id}" class="${cls}" placeholder="Type your answer…">${esc(S.a[id])}</textarea><div class="wc" data-wc="${id}">${words(S.a[id])} words</div>`;
+const cb=(id,txt)=>`<label class="chk"><input type="checkbox" data-c="${id}" ${S.c[id]?"checked":""}><span>${txt}</span></label>`;
+const selfA=i=>`<div class="card">${cb(`m${i}s1`,"My response shows I understand the concepts in the book and make personal connections or show original thinking")}${cb(`m${i}s2`,"My writing is clear and organized")}</div>`;
+
+function home(){
+  return `<section class="hero"><div class="kick">A workbook for · Book 3 of 40</div><h1>Atomic Habits</h1><p>By James Clear. This book is about building systems that make the right behaviors almost automatic, not about motivation or willpower.</p></section>
+  <div class="card"><label class="f" for="nm">Name</label><input type="text" id="nm" data-p="name" value="${esc(S.p.name)}" autocomplete="given-name">
+  <label class="f" for="sd">Start date</label><input type="date" id="sd" data-p="date" value="${esc(S.p.date)}"></div>
+  <h2>Your missions</h2>
+  <div class="mlist">${M.map((m,i)=>{const p=prog(i);return `<button class="mi" data-go="m${i+1}"><span class="n">${i+1}</span><span><span class="t">${m.t}</span><br><span class="s">Read ${m.read}</span><span class="meter"><i style="width:${p}%"></i></span></span><span class="pct">${p}%</span></button>`}).join("")}
+  <button class="mi" data-go="essay"><span class="n">★</span><span><span class="t">Final essay</span><br><span class="s">3–5 paragraphs, after all four missions</span></span><span class="pct">${essayDone()?"Done":""}</span></button></div>
+  <div class="callout"><b>Before the book, there was a habit.</b><br>In 2012, James Clear started publishing an article every Monday and Thursday… with no readers. Nearly three years later, his newsletter had more than 200,000 subscribers.</div>
+  <div class="card"><h3>Ground rules</h3>
+  <p><b>1. Read first.</b> Finish reading the assigned chapters before answering each mission's questions.</p>
+  <p><b>2. Check honestly.</b> The answer key unlocks after you've answered all five questions. Only look after you've given it your best effort.</p>
+  <p><b>3. Write thoughtfully.</b> Take pride in your work. Your parent, grandparent, or mentor will review your responses.</p>
+  <p><b>4. Take your time and enjoy the process.</b> Quality matters more than speed.</p>
+  <p class="hint">Your work saves online automatically as you type, so you can pick up on any device.</p>
+  <div class="row"><button class="btn" data-go="m1">Ready to start →</button><button class="btn ghost" id="share">Share link</button></div>
+  <div class="row"><button class="link" id="switch">Switch student / parent view</button></div></div>`;
+}
+
+function mission(i){
+  const m=M[i],n=i+1,qids=[0,1,2,3,4].map(q=>`m${n}q${q+1}`),open=!!S.c[`m${n}key`];
+  const allAns=qids.every(id=>words(S.a[id])>0);
+  let bt="";
+  if(m.bt.mode==="choose"){
+    bt=`<p class="hint">Choose one prompt and write 1–2 thoughtful paragraphs.</p><div class="opts">${m.bt.items.map((t,k)=>`<label class="opt"><input type="radio" name="m1opt" data-p="m1opt" value="${k+1}" ${S.p.m1opt==k+1?"checked":""}><span><b>Option ${k+1}.</b> ${esc(t)}</span></label>`).join("")}</div><label class="f" for="m1b">My response</label>${ta("m1b","big")}`;
+  }else if(m.bt.mode==="m4"){
+    bt=`<p class="hint">Complete both tasks.</p><h3>Task 1</h3><p>${m.bt.items[0]}</p>
+    <div class="card"><b>Habit scorecard</b><div id="sclist">${S.sc.map((r,k)=>`<div class="sc"><input type="text" data-sc="${k}" placeholder="Behavior ${k+1}" value="${esc(r.b)}" aria-label="Behavior ${k+1}"><div class="seg" role="group" aria-label="Rating">${["+","=","–"].map(s=>`<button data-r="${k}" data-v="${s}" aria-pressed="${r.r===s}" aria-label="${s==="+"?"positive":s==="="?"neutral":"negative"}">${s}</button>`).join("")}</div></div>`).join("")}</div></div>
+    <label class="f" for="m4b1">What I noticed</label>${ta("m4b1")}
+    <h3>Task 2</h3><p>${m.bt.items[1]}</p><label class="f" for="m4b2">My letter</label>${ta("m4b2","big")}`;
+  }else{
+    bt=`<p class="hint">Complete both tasks.</p>`+m.bt.items.map((t,k)=>`<h3>Task ${k+1}</h3><p>${t}</p>${ta(`m${n}b${k+1}`)}`).join("");
+  }
+  return `<div class="kick" style="color:var(--rust);margin-top:22px">Mission ${n} of 4</div><h2>${m.t}</h2>
+  <div class="callout"><b>Read first</b><br>${m.read} of Atomic Habits</div>
+  <p><b>Mission objective:</b> ${m.obj}</p>
+  <h3 style="margin-top:22px">Part A · Comprehension check</h3>
+  <div id="qa" class="${open?"show-key":""}">${m.qs.map((q,k)=>`<div class="card q"><div class="num">${k+1}</div><div><p class="qt">${esc(q)}</p>${ta(qids[k])}<div class="key"><b>Answer key:</b> ${esc(m.keys[k])}</div></div></div>`).join("")}</div>
+  <div class="card">${open?`<p class="hint">Compare your answers with the key. Yours won't match word for word, but they should capture the key points.</p>`:`<p class="hint">The answer key unlocks when all five answers are written.</p>`}
+  <div class="row">${open?"":`<button class="btn" id="unlock" ${allAns?"":"disabled"}>Check my answers</button>`}</div>
+  ${cb(`m${n}45`,"I got 4/5 or better on the Comprehension Check")}</div>
+  <h3 style="margin-top:22px">Part B · The Big Think</h3>${bt}${selfA(n)}
+  <div class="row" style="justify-content:space-between">${n>1?`<button class="btn ghost" data-go="m${n-1}">← Mission ${n-1}</button>`:"<span></span>"}<button class="btn" data-go="${n<4?"m"+(n+1):"essay"}">${n<4?"Mission "+(n+1):"Final essay"} →</button></div>`;
+}
+
+function essay(){
+  return `<div class="kick" style="color:var(--rust);margin-top:22px">Putting it together</div><h2>Final essay</h2>
+  <p>Congratulations! You've completed all 4 missions. Now it's time for the final challenge. Write a 3–5 paragraph essay answering this question:</p>
+  <div class="callout">James Clear argues that you do not rise to the level of your goals, you fall to the level of your systems. After reading Atomic Habits, do you agree? What does this mean for your own life?</div>
+  <div class="card"><b>Your essay must:</b>${cb("e1","Have a clear introduction that states your position (agree, disagree, or somewhere in between)")}${cb("e2","Use at least three concepts or examples from the book to support your argument")}${cb("e3","Connect the book's lessons to your own life")}</div>
+  <label class="f" for="essay">My essay</label>${ta("essay","big")}
+  <div class="card">${cb("essay","I have completed my final essay")}</div>
+  <div class="row"><button class="btn" data-go="finish">Finish →</button></div>`;
+}
+
+function finish(){
+  const sc=S.p.s1||S.p.s2||S.p.s3?(+S.p.s1||0)+(+S.p.s2||0)+(+S.p.s3||0):"—";
+  return `<h2 style="margin-top:24px">Send my work</h2>
+  <div class="card"><p>Tap the button to copy all your answers, then paste them into a text or email to your parent.</p>
+  <div class="row"><button class="btn" id="copy">Copy all my answers</button></div>
+  <p class="hint">Your answers also save online automatically. Your parent can see them by opening this link and choosing your name.</p></div>
+  <h2>Scoring</h2><p class="hint">For your parent, grandparent, or mentor to fill in after reviewing.</p>
+  <div class="card">
+  <div class="score"><label for="s1"><b>Comprehension questions</b><br><span class="hint">Thoughtful, complete (2 points each, 40 total)</span></label><input type="number" id="s1" data-p="s1" min="0" max="40" inputmode="numeric" value="${esc(S.p.s1)}" placeholder="/40"></div>
+  <div class="score"><label for="s2"><b>Big Think reflection prompts</b><br><span class="hint">Shows application to their own life (30 max)</span></label><input type="number" id="s2" data-p="s2" min="0" max="30" inputmode="numeric" value="${esc(S.p.s2)}" placeholder="/30"></div>
+  <div class="score"><label for="s3"><b>Final essay</b><br><span class="hint">Clear writing, key concepts, connects to own life, insight and original thinking (30 max)</span></label><input type="number" id="s3" data-p="s3" min="0" max="30" inputmode="numeric" value="${esc(S.p.s3)}" placeholder="/30"></div>
+  <div class="score" style="border:0"><b>Total</b><div class="total" id="tot">${sc}<span class="pct"> /100</span></div></div>
+  <div class="callout"><b>Note to parents</b><br>Be sure to update the earnings ledger inside your account!</div></div>
+  <div class="card"><h3>Coming up · Book 4</h3><h2 style="font-size:26px">Mindset</h2><p class="hint" style="margin-top:-4px">Carol S. Dweck</p>
+  <p>You've learned how habits work. Now it's time to understand the belief system underneath them. In Atomic Habits, James Clear showed you how to build better systems. In Mindset, Carol Dweck will show you why the story you tell yourself about your own potential is the most powerful habit of all.</p></div>
+  <p class="hint">This workbook is an independent educational resource created by Dirt Road Academy, not affiliated with or endorsed by James Clear or the publisher of Atomic Habits. You'll need your own copy of the book. © 2026 The Dirt Road Academy. Need a hand? support@dirtroadacademy.com</p>`;
+}
+
+function exportText(){
+  const L=[`DIRT ROAD ACADEMY — ATOMIC HABITS WORKBOOK`,`Name: ${S.p.name||""}`,`Start date: ${S.p.date||""}`,""];
+  M.forEach((m,i)=>{const n=i+1;L.push(`=== MISSION ${n}: ${m.t.toUpperCase()} ===`,"Part A — Comprehension");
+    m.qs.forEach((q,k)=>L.push(`${k+1}. ${q}`,`→ ${S.a[`m${n}q${k+1}`]||"(blank)"}`,""));
+    L.push(`Got 4/5 or better: ${S.c[`m${n}45`]?"Yes":"No"}`,"","Part B — The Big Think");
+    if(n===1)L.push(`Chose option ${S.p.m1opt||"?"}`,S.a.m1b||"(blank)");
+    if(n===4){L.push("Habit scorecard:");S.sc.filter(r=>r.b.trim()).forEach(r=>L.push(`  [${r.r||" "}] ${r.b}`));L.push("What I noticed:",S.a.m4b1||"(blank)","","Letter to my future self:",S.a.m4b2||"(blank)")}
+    if(n===2||n===3)[1,2].forEach(k=>L.push(`Task ${k}:`,S.a[`m${n}b${k}`]||"(blank)",""));
+    L.push("");});
+  L.push("=== FINAL ESSAY ===",S.a.essay||"(blank)");
+  return L.join("\n");
+}
+
+function gate(list){
+  nav.innerHTML=`<span class="brand" style="display:block">Dirt Road Academy</span>`;
+  document.getElementById("who").textContent="";
+  app.innerHTML=`<div class="gate"><section class="hero" style="margin:0 0 16px;border-radius:14px"><div class="kick">A workbook for · Book 3 of 40</div><h1>Atomic Habits</h1><p>Who's working today?</p></section>
+  ${list&&list.length?`<div class="card"><h3>Pick your name</h3><div class="who">${list.map(r=>`<button class="mi" data-st="${esc(r.name||r.student)}"><span class="n">${esc((r.name||r.student||"?")[0].toUpperCase())}</span><span><span class="t">${esc(r.name||r.student)}</span><br><span class="s">${esc(r.pct)}% done · last saved ${esc(new Date(r.updated_at).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}))}</span></span><span class="pct">›</span></button>`).join("")}</div></div>`:""}
+  <div class="card"><h3>${list&&list.length?"Or start new":"Start"}</h3><label class="f" for="newst">Your first name</label><input type="text" id="newst" autocomplete="given-name"><div class="row"><button class="btn" id="startst">Start my workbook</button></div></div></div>`;
+}
+async function showGate(){
+  student="";gate(null);
+  if(!db)return;
+  const {data}=await db.from("ah_workbook").select("student,name,data,updated_at").order("updated_at",{ascending:false});
+  if(student)return;
+  const keep=S;const list=(data||[]).map(r=>{S=fix(r.data);let t=0;for(let i=0;i<4;i++)t+=prog(i);t=Math.round((t+(S.c.essay?100:0))/5);return {...r,pct:t}});S=keep;
+  gate(list);
+}
+async function pick(name){
+  student=name.trim();if(!student)return;ls.set("ahStudent",student);
+  app.innerHTML=`<p class="hint" style="margin-top:30px">Loading ${esc(student)}'s workbook…</p>`;
+  await load();if(!S.p.name){S.p.name=student;ls.set(localKey(),JSON.stringify(S))}
+  location.hash="home";render();
+}
+function render(){
+  if(!student){showGate();return}
+  document.getElementById("who").textContent=student+"'s workbook";
+  const v=(location.hash||"#home").slice(1);
+  const view=/^m[1-4]$/.test(v)?v:["essay","finish"].includes(v)?v:"home";
+  renderNav(view);
+  app.innerHTML=view==="home"?home():view==="essay"?essay():view==="finish"?finish():mission(+view[1]-1);
+  window.scrollTo(0,0);
+}
+
+document.addEventListener("click",e=>{
+  const g=e.target.closest("[data-go]");if(g){location.hash=g.dataset.go;return}
+  const r=e.target.closest("[data-r]");if(r){const k=+r.dataset.r;S.sc[k].r=S.sc[k].r===r.dataset.v?"":r.dataset.v;save();r.parentNode.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",S.sc[k].r===b.dataset.v));renderNav((location.hash||"#home").slice(1));return}
+  if(e.target.id==="unlock"){const n=(location.hash||"").slice(2);S.c[`m${n}key`]=true;save();document.getElementById("qa").classList.add("show-key");e.target.closest(".card").querySelector("p.hint").textContent="Compare your answers with the key. Yours won't match word for word, but they should capture the key points.";e.target.remove();return}
+  const st=e.target.closest("[data-st]");if(st){pick(st.dataset.st);return}
+  if(e.target.id==="startst"){pick(document.getElementById("newst").value);return}
+  if(e.target.id==="switch"){if(dirty){clearTimeout(saveT);push()}ls.set("ahStudent","");student="";S=fresh();render();return}
+  if(e.target.id==="share"){const url=location.href.split("#")[0];if(navigator.share)navigator.share({title:"Atomic Habits workbook",url}).catch(()=>{});else navigator.clipboard.writeText(url).then(()=>say("Link copied"),()=>say(url));return}
+  if(e.target.id==="copy"){const t=exportText();navigator.clipboard.writeText(t).then(()=>say("Copied! Now paste it into a text or email."),()=>{const x=document.createElement("textarea");x.value=t;x.style.cssText="width:100%;min-height:200px";e.target.closest(".card").appendChild(x);x.select();say("Select all and copy the text below")})}
+});
+document.addEventListener("input",e=>{
+  const t=e.target;
+  if(t.dataset.a){S.a[t.dataset.a]=t.value;const w=document.querySelector(`[data-wc="${t.dataset.a}"]`);if(w)w.textContent=words(t.value)+" words";
+    const u=document.getElementById("unlock");if(u){const n=(location.hash||"").slice(2);u.disabled=![1,2,3,4,5].every(k=>words(S.a[`m${n}q${k}`])>0)}}
+  if(t.dataset.p){S.p[t.dataset.p]=t.value;const tot=document.getElementById("tot");if(tot&&/^s\d/.test(t.dataset.p))tot.firstChild.textContent=(+S.p.s1||0)+(+S.p.s2||0)+(+S.p.s3||0)}
+  if(t.dataset.sc){S.sc[+t.dataset.sc].b=t.value}
+  save();
+});
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.dataset.c){S.c[t.dataset.c]=t.checked;save()}
+  if(t.dataset.a||t.dataset.sc)renderNav((location.hash||"#home").slice(1));
+  if(t.dataset.p==="m1opt"){S.p.m1opt=t.value;save()}
+});
+window.addEventListener("hashchange",render);
+document.getElementById("ver").textContent="Atomic Habits workbook · version "+VERSION;
+async function checkVer(){try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});const v=(await r.json()).v;if(v&&v!==VERSION)document.getElementById("newVer").classList.remove("hidden")}catch(e){}}
+setInterval(checkVer,60000);
+if(student){load().then(render);app.innerHTML='<p class="hint" style="margin-top:30px">Loading…</p>'}else render();
+}
+</script>
+</body>
+</html>
