@@ -250,24 +250,49 @@ language sql security definer set search_path = public as $$
   select * from league_messages where event_id = p_event order by id desc limit 300
 $$;
 
-drop function if exists league_save_event(text, uuid, text, date, time, text, text, numeric);
+
+
+-- ---------- spot limit (version 1.7) ----------
+alter table league_events add column if not exists max_spots int;   -- null = no limit
+
+drop function if exists league_save_event(text, uuid, text, date, time, text, text, numeric, boolean);
 create or replace function league_save_event(p_pin text, p_id uuid, p_title text, p_day date,
-  p_time time, p_location text, p_notes text, p_cost numeric, p_private boolean)
+  p_time time, p_location text, p_notes text, p_cost numeric, p_private boolean, p_max int)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare eid uuid;
 begin
   if not league_admin_ok(p_pin) then raise exception 'Wrong admin PIN'; end if;
   if p_id is null then
-    insert into league_events (title, day, start_time, location, notes, cost, private)
-    values (p_title, p_day, p_time, coalesce(p_location,''), coalesce(p_notes,''), coalesce(p_cost,0), coalesce(p_private,false))
+    insert into league_events (title, day, start_time, location, notes, cost, private, max_spots)
+    values (p_title, p_day, p_time, coalesce(p_location,''), coalesce(p_notes,''), coalesce(p_cost,0),
+            coalesce(p_private,false), nullif(p_max, 0))
     returning id into eid;
   else
     update league_events set title = p_title, day = p_day, start_time = p_time,
       location = coalesce(p_location,''), notes = coalesce(p_notes,''), cost = coalesce(p_cost,0),
-      private = coalesce(p_private,false)
+      private = coalesce(p_private,false), max_spots = nullif(p_max, 0)
       where id = p_id returning id into eid;
   end if;
   return eid;
+end $$;
+
+-- RSVP now stops when the night is full
+create or replace function league_rsvp(p_token uuid, p_event uuid, p_going boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare mid uuid; cap int;
+begin
+  select m.id into mid from league_members m where m.token = p_token;
+  if mid is null then raise exception 'Please register again'; end if;
+  if p_going then
+    select max_spots into cap from league_events where id = p_event for update;  -- one sign-up at a time
+    if cap is not null and (select count(*) from league_rsvps where event_id = p_event) >= cap
+       and not exists (select 1 from league_rsvps where event_id = p_event and member_id = mid) then
+      raise exception 'Sorry, this night is full';
+    end if;
+    insert into league_rsvps (event_id, member_id) values (p_event, mid) on conflict do nothing;
+  else
+    delete from league_rsvps r where r.event_id = p_event and r.member_id = mid;
+  end if;
 end $$;
 
 -- Live updates

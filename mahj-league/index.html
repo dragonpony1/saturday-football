@@ -142,6 +142,17 @@ textarea.field{resize:vertical;min-height:70px;font-size:16px}
 .ev h3{padding-right:62px}
 .evshare{position:absolute;top:12px;right:12px;border:0;border-radius:999px;padding:6px 12px;font-weight:900;font-size:13px;background:#ECE3CC;color:var(--ink)}
 .priv{color:var(--lacquer)}
+.ev .meta .full{color:var(--crak)}
+.inbtn[disabled]{background:#CFC4A8;color:#6B6250;box-shadow:none}
+.spots{display:flex;align-items:center;gap:10px}
+.sbtn{width:56px;height:56px;flex:none;border:0;border-radius:14px;background:var(--ivory);color:var(--ink);font:400 30px/1 var(--display);box-shadow:0 4px 0 var(--bone)}
+.sbtn:active{transform:translateY(3px);box-shadow:none}
+.sval{flex:1;text-align:center;background:rgba(0,0,0,.2);border-radius:14px;padding:6px}
+.sval b{display:block;font:400 24px/1.1 var(--display)}
+.sval small{display:block;color:var(--muted);font-weight:800;font-size:13px;min-height:16px}
+.squick{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.squick button{border:0;border-radius:999px;padding:6px 12px;font-weight:900;font-size:13px;background:rgba(255,255,255,.1);color:var(--text)}
+.squick button.on{background:var(--gold);color:var(--ink)}
 .invite{margin-top:4px;padding:12px 14px;border-radius:16px;background:var(--gold);color:var(--ink);font-weight:700;text-align:center}
 .ev .date{flex:none;width:58px;border-radius:12px;background:var(--jade);color:var(--ivory);text-align:center;padding:7px 0}
 .ev .date small{display:block;font-size:11px;font-weight:900;letter-spacing:.5px;text-transform:uppercase;color:var(--gold)}
@@ -298,7 +309,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 <script>
 (() => {
   // Bump VERSION here AND in version.json on every push.
-  const VERSION = "1.6";
+  const VERSION = "1.7";
 
   const LEVELS = [
     { id: "beginner",    label: "Beginner",        short: "Beginners",   blurb: "New to mahjong or still learning", zh: "一", c: "var(--bam)" },
@@ -371,7 +382,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
       announce: (pin, token, body) => rpc("league_announce", { p_pin: pin, p_token: token, p_body: body }),
       adminCheck: pin => rpc("league_admin_check", { p_pin: pin }),
       adminMembers: pin => rpc("league_admin_members", { p_pin: pin }),
-      saveEvent: (pin, e) => rpc("league_save_event", { p_pin: pin, p_id: e.id || null, p_title: e.title, p_day: e.day, p_time: e.start_time || null, p_location: e.location || "", p_notes: e.notes || "", p_cost: Number(e.cost) || 0, p_private: !!e.private }),
+      saveEvent: (pin, e) => rpc("league_save_event", { p_pin: pin, p_id: e.id || null, p_title: e.title, p_day: e.day, p_time: e.start_time || null, p_location: e.location || "", p_notes: e.notes || "", p_cost: Number(e.cost) || 0, p_private: !!e.private, p_max: Number(e.max_spots) || 0 }),
       markPaid: (pin, ev, member, paid) => rpc("league_mark_paid", { p_pin: pin, p_event: ev, p_member: member, p_paid: paid }),
       setVenmo: (pin, handle) => rpc("league_set_venmo", { p_pin: pin, p_handle: handle }),
       deleteEvent: (pin, id) => rpc("league_delete_event", { p_pin: pin, p_id: id }),
@@ -421,6 +432,8 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
       },
       async rsvp(token, ev, going) {
         const d = get(), m = d.members.find(x => x.token === token); if (!m) throw new Error("Please register again");
+        const evt = d.events.find(x => x.id === ev), had = d.rsvps.some(r => r.event_id === ev && r.member_id === m.id);
+        if (going && !had && evt && evt.max_spots && d.rsvps.filter(r => r.event_id === ev).length >= evt.max_spots) throw new Error("Sorry, this night is full");
         d.rsvps = d.rsvps.filter(r => !(r.event_id === ev && r.member_id === m.id));
         if (going) d.rsvps.push({ event_id: ev, member_id: m.id, created_at: new Date().toISOString() });
         put(d); changed("league_rsvps");
@@ -440,7 +453,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
       async adminMembers(pin) { const d = get(); needAdmin(d, pin); return d.members.map(({ token, ...r }) => r).sort((a, b) => a.name.localeCompare(b.name)); },
       async saveEvent(pin, e) {
         const d = get(); needAdmin(d, pin);
-        const row = { id: e.id || uid(), title: e.title, day: e.day, start_time: e.start_time || null, location: e.location || "", notes: e.notes || "", cost: Number(e.cost) || 0, private: !!e.private, created_at: new Date().toISOString() };
+        const row = { id: e.id || uid(), title: e.title, day: e.day, start_time: e.start_time || null, location: e.location || "", notes: e.notes || "", cost: Number(e.cost) || 0, private: !!e.private, max_spots: Number(e.max_spots) || null, created_at: new Date().toISOString() };
         const i = d.events.findIndex(x => x.id === row.id); i >= 0 ? (d.events[i] = row) : d.events.push(row);
         put(d); changed("league_events"); return row.id;
       },
@@ -713,6 +726,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
   // ----- events -----
   const goingFor = id => data.rsvps.filter(r => r.event_id === id);
   const money = n => "$" + (Number(n) % 1 ? Number(n).toFixed(2) : Number(n));
+  const isFull = e => !!e.max_spots && goingFor(e.id).length >= e.max_spots;
   const myRsvp = id => data.rsvps.find(r => r.event_id === id && r.member_id === me.id);
   const venmoLink = e => `https://venmo.com/?txn=pay&audience=private&recipients=${encodeURIComponent(data.venmo)}&amount=${encodeURIComponent(Number(e.cost))}&note=${encodeURIComponent(e.title + " " + e.day)}`;
   const amIn = id => data.rsvps.some(r => r.event_id === id && r.member_id === me.id);
@@ -733,13 +747,15 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
             <span>${esc(longDate(e.day))}${e.start_time ? ` at ${fmtTime(e.start_time)}` : ""}</span>
             ${e.private ? `<span class="priv">🔒 Private · invite only</span>` : ""}
             ${Number(e.cost) > 0 ? `<span>💵 ${money(e.cost)} per person</span>` : `<span>🎉 Free</span>`}
+            ${e.max_spots ? `<span class="${isFull(e) ? "full" : ""}">🪑 ${isFull(e) ? `Full · all ${e.max_spots} spots taken` : `${e.max_spots - goingFor(e.id).length} of ${e.max_spots} spots left`}</span>` : ""}
             ${e.location ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.location)}" target="_blank" rel="noopener">📍 ${esc(e.location)}</a>` : ""}
           </div>
         </div>
       </div>
       ${e.notes ? `<p class="notes">${esc(e.notes)}</p>` : ""}
       ${past ? "" : `<div class="go">
-        <button type="button" class="inbtn${mine ? " on" : ""}" data-rsvp="${e.id}">${mine ? "✓ You're in" : "I'm in"}</button>
+        ${!mine && isFull(e) ? `<button type="button" class="inbtn" disabled>Full</button>`
+          : `<button type="button" class="inbtn${mine ? " on" : ""}" data-rsvp="${e.id}">${mine ? "✓ You're in" : "I'm in"}</button>`}
         <button type="button" class="cal" data-ics="${e.id}" aria-label="Add to calendar">+ Calendar</button>
       </div>${payRow(e)}${chatBtn(e)}`}
       <div class="who">
@@ -772,7 +788,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
       <div class="head"><div><h2>Game nights</h2><p>${upcoming.length ? "Tap \"I'm in\" to save your seat." : "Nothing on the calendar yet."}</p></div>
         ${pin ? `<button class="btn btn-gold" type="button" id="newEv">+ New</button>` : ""}</div>
       ${upcoming.length ? `<div class="strip" aria-label="Upcoming dates">${upcoming.map(e => { const d = parseDay(e.day), mine = amIn(e.id);
-        return `<button type="button" class="dchip${mine ? " in" : ""}" data-jump="${e.id}"><small>${d.toLocaleDateString(undefined, { month: "short" })}</small><b>${d.getDate()}</b><span>${mine ? "You're in" : goingFor(e.id).length + " going"}</span></button>`; }).join("")}</div>` : ""}
+        return `<button type="button" class="dchip${mine ? " in" : ""}" data-jump="${e.id}"><small>${d.toLocaleDateString(undefined, { month: "short" })}</small><b>${d.getDate()}</b><span>${mine ? "You're in" : isFull(e) ? "Full" : goingFor(e.id).length + (e.max_spots ? "/" + e.max_spots : "") + " going"}</span></button>`; }).join("")}</div>` : ""}
       <div class="events">${upcoming.map(e => eventCard(e, false)).join("") ||
         `<div class="empty"><div class="big">No game nights yet</div>${pin ? "Tap + New to post the first one." : "The organizer will post the next one soon. You'll see it here."}</div>`}</div>
       ${past.length ? `<div class="rlabel">Past nights</div><div class="events">${past.map(e => eventCard(e, true)).join("")}</div>` : ""}`;
@@ -967,7 +983,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
       <div class="head"><div><h2>Admin</h2><p>Only phones with the PIN see this.</p></div>
         <button class="btn btn-gold" type="button" id="aNew">+ New event</button></div>
       <div class="card"><h3>Upcoming events</h3>
-        ${upcoming.map(e => `<div class="adm-ev"><div class="nm"><b>${e.private ? "🔒 " : ""}${esc(e.title)}</b><small>${esc(longDate(e.day))}${e.start_time ? " · " + fmtTime(e.start_time) : ""} · ${goingFor(e.id).length} going</small></div>
+        ${upcoming.map(e => `<div class="adm-ev"><div class="nm"><b>${e.private ? "🔒 " : ""}${esc(e.title)}</b><small>${esc(longDate(e.day))}${e.start_time ? " · " + fmtTime(e.start_time) : ""} · ${goingFor(e.id).length}${e.max_spots ? "/" + e.max_spots : ""} going</small></div>
           <button type="button" data-edit="${e.id}">Edit</button></div>`).join("") || `<p class="m">No upcoming events. Tap + New event.</p>`}
       </div>
       ${upcoming.filter(e => Number(e.cost) > 0).map(e => { const g = goingFor(e.id), paid = g.filter(r => r.paid).length;
@@ -1006,26 +1022,42 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
   }
 
   function openEventForm(e) {
-    const isNew = !e; e = e || { title: "Mahjong night", day: "", start_time: "18:30", location: "", notes: "", cost: 0, private: false };
+    const isNew = !e; e = e || { title: "Mahjong night", day: "", start_time: "18:30", location: "", notes: "", cost: 0, private: false, max_spots: 0 };
     openSheet(`<h3>${isNew ? "New event" : "Edit event"}</h3><p class="lead">${isNew ? "Tip: after posting, tap Share on the event card to send its link." : "Changes show up for everyone right away."}</p>
       <label class="f" for="fTitle">Title</label><input class="field" id="fTitle" value="${esc(e.title)}" maxlength="80">
       <div class="two"><div><label class="f" for="fDay">Date</label><input class="field" id="fDay" type="date" value="${esc(e.day)}"></div>
         <div><label class="f" for="fTime">Start time</label><input class="field" id="fTime" type="time" value="${esc((e.start_time || "").slice(0, 5))}"></div></div>
       <label class="f" for="fCost">Cost per person (leave blank if free)</label>
       <input class="field" id="fCost" type="number" inputmode="decimal" min="0" step="0.5" placeholder="$0" value="${Number(e.cost) > 0 ? Number(e.cost) : ""}">
+      <label class="f">Spots</label>
+      <div class="spots">
+        <button type="button" class="sbtn" data-step="-1" aria-label="One fewer spot">−</button>
+        <div class="sval" id="sVal"></div>
+        <button type="button" class="sbtn" data-step="1" aria-label="One more spot">+</button>
+      </div>
+      <div class="squick">${[0, 4, 8, 12, 16, 20, 24].map(n => `<button type="button" data-spots="${n}">${n ? n : "No limit"}</button>`).join("")}</div>
       <label class="f" for="fLoc">Location</label><input class="field" id="fLoc" value="${esc(e.location)}" placeholder="Address or place name" maxlength="200">
       <label class="toggle"><input type="checkbox" id="fPriv"${e.private ? " checked" : ""}><span><b>Private event</b><small>Hidden from the list. Only people you send the event link to can see it and sign up.</small></span></label>
       <label class="f" for="fNotes">Notes (optional)</label><textarea class="field" id="fNotes" placeholder="Bring your 2026 card, snacks welcome" maxlength="1000">${esc(e.notes)}</textarea>
       <div class="err" id="fErr"></div>
       <div class="actions">${isNew ? `<button class="btn btn-ghost grow" type="button" id="fCancel">Cancel</button>` : `<button class="btn btn-ghost" type="button" id="fDel">Delete</button>`}
         <button class="btn btn-crak grow" type="button" id="fSave">${isNew ? "Post event" : "Save"}</button></div>`);
+    let spots = Number(e.max_spots) || 0;
+    const showSpots = () => {
+      const t = Math.floor(spots / 4), extra = spots % 4;
+      $("#sVal").innerHTML = spots ? `<b>${spots}</b> people<small>${t ? `${t} table${t === 1 ? "" : "s"}` : ""}${t && extra ? " + " : ""}${extra ? `${extra} extra` : ""}</small>` : `<b>No limit</b><small>Anyone can sign up</small>`;
+      document.querySelectorAll("[data-spots]").forEach(b => b.classList.toggle("on", Number(b.dataset.spots) === spots));
+    };
+    document.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { spots = Math.max(0, Math.min(200, spots + Number(b.dataset.step))); showSpots(); });
+    document.querySelectorAll("[data-spots]").forEach(b => b.onclick = () => { spots = Number(b.dataset.spots); showSpots(); });
+    showSpots();
     if (isNew) $("#fCancel").onclick = closeSheet;
     else $("#fDel").onclick = async ev => {
       if (!confirmTap(ev.target, "Tap again")) return;
       try { await api.deleteEvent(pin, e.id); closeSheet(); await refresh(); render(); toast("Event deleted"); } catch (er) { $("#fErr").textContent = er.message; }
     };
     $("#fSave").onclick = async () => {
-      const row = { id: isNew ? null : e.id, title: $("#fTitle").value.trim(), day: $("#fDay").value, start_time: $("#fTime").value || null, location: $("#fLoc").value.trim(), notes: $("#fNotes").value.trim(), cost: Math.max(0, Number($("#fCost").value) || 0), private: $("#fPriv").checked };
+      const row = { id: isNew ? null : e.id, title: $("#fTitle").value.trim(), day: $("#fDay").value, start_time: $("#fTime").value || null, location: $("#fLoc").value.trim(), notes: $("#fNotes").value.trim(), cost: Math.max(0, Number($("#fCost").value) || 0), private: $("#fPriv").checked, max_spots: spots };
       if (!row.title) return $("#fErr").textContent = "Please add a title.";
       if (!row.day) return $("#fErr").textContent = "Please pick a date.";
       try { const id = await api.saveEvent(pin, row); closeSheet(); await refresh(); setTab("events"); jumpTo(id); toast(isNew ? "Posted!" : "Saved"); }
