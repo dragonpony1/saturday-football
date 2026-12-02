@@ -70,7 +70,7 @@ header{padding:calc(14px + env(safe-area-inset-top)) 0 4px}
 .banner{display:flex;align-items:center;gap:10px;margin:10px 0 0;padding:10px 12px;border-radius:14px;font-weight:700;font-size:15px}
 .banner span{flex:1}
 .banner button{border:0;border-radius:999px;padding:6px 12px;font-weight:900}
-.b-update{background:var(--gold);color:var(--ink)} .b-update button{background:var(--ink);color:var(--gold)}
+.b-update{background:var(--gold);color:var(--ink);position:sticky;top:calc(8px + env(safe-area-inset-top));z-index:30;box-shadow:0 6px 18px rgba(0,0,0,.3)} .b-update button{background:var(--ink);color:var(--gold)}
 .b-activity{background:var(--dot);color:#fff} .b-activity button{background:#fff;color:var(--dot)}
 .b-activity .x{background:transparent;color:#fff;padding:6px}
 .b-local{background:rgba(0,0,0,.25);color:var(--gold);border:1px solid rgba(242,182,48,.4)}
@@ -259,7 +259,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
     <div class="sub"><span class="status" id="status"><i></i><span>Connecting</span></span><span class="hi" id="hi"></span></div>
   </header>
   <div id="banners">
-    <div class="banner b-update hidden" id="newVer"><span>A new version is ready.</span><button type="button" id="reloadBtn">Refresh</button></div>
+    <div class="banner b-update hidden" id="newVer"><span id="newVerTxt">A new version is ready.</span><button type="button" id="reloadBtn">Update</button></div>
     <div class="banner b-activity hidden" id="activity"><span id="activityTxt"></span><button type="button" id="activityView">View</button><button type="button" class="x" id="activityX" aria-label="Dismiss">✕</button></div>
     <div class="banner b-local hidden" id="localBanner"><span id="localTxt">Saving on this phone only. Others won't see changes until the shared database is set up.</span></div>
   </div>
@@ -288,7 +288,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 <script>
 (() => {
   // Bump VERSION here AND in version.json on every push.
-  const VERSION = "1.3";
+  const VERSION = "1.4";
 
   const LEVELS = [
     { id: "beginner",    label: "Beginner",        short: "Beginners",   blurb: "New to mahjong or still learning", zh: "一", c: "var(--bam)" },
@@ -472,8 +472,10 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
     api.subscribe(onRemoteChange, setStatus);
     render();
     setInterval(() => refresh().then(render), 60000);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) { refresh().then(render); checkVersion(); } });
-    checkVersion(); setInterval(checkVersion, 60000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { refresh().then(render); checkVersion(true); } });
+    window.addEventListener("pageshow", e => { if (e.persisted) checkVersion(true); });
+    checkVersion(true); setInterval(() => checkVersion(false), 60000);
+    announceUpdate();
   }
 
   function setStatus(s) {
@@ -531,14 +533,36 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
   };
 
   // ---------- version check ----------
-  async function checkVersion() {
+  // auto = the app was just opened or reopened: update on the spot if nobody is mid-typing
+  let newV = null;
+  const busy = () => dlg.open || ($("#chatInput").value.trim() !== "") ||
+    (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+  const goUpdate = v => {
+    store.set("triedV", v);
+    location.replace(location.pathname + `?v=${encodeURIComponent(v)}&t=${Date.now()}`);
+  };
+  async function checkVersion(auto) {
     try {
       const r = await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" });
-      const v = (await r.json()).v;
-      if (v && v !== VERSION) $("#newVer").classList.remove("hidden");
+      const j = await r.json();
+      if (!j.v || j.v === VERSION) return;
+      newV = j.v;
+      // only auto-jump once per version, so a slow cache can't cause a reload loop
+      if (auto && !busy() && store.get("triedV", null) !== j.v) return goUpdate(j.v);
+      $("#newVerTxt").textContent = j.note ? `New version ${j.v}: ${j.note}` : `New version ${j.v} is ready.`;
+      $("#newVer").classList.remove("hidden");
     } catch {}
   }
-  $("#reloadBtn").onclick = () => location.reload();
+  $("#reloadBtn").onclick = () => goUpdate(newV || VERSION);
+  async function announceUpdate() {
+    const last = store.get("lastV", null);
+    store.set("lastV", VERSION);
+    if (location.search.includes("v=")) history.replaceState(null, "", location.pathname);
+    if (!last || last === VERSION) return;
+    let note = "";
+    try { note = (await (await fetch(`version.json?t=${Date.now()}`, { cache: "no-store" })).json()).note || ""; } catch {}
+    toast(note ? `Updated to ${VERSION}: ${note}` : `Updated to version ${VERSION}`);
+  }
 
   // ---------- share ----------
   $("#shareBtn").onclick = async () => {
