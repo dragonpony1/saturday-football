@@ -179,6 +179,7 @@ textarea.field{resize:vertical;min-height:70px;font-size:16px}
 .thr{flex:none;border:0;border-radius:999px;padding:8px 14px;font-weight:900;font-size:14px;background:rgba(255,255,255,.1);color:var(--text);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.15);display:flex;gap:6px;align-items:center;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .thr.on{background:var(--ivory);color:var(--ink);box-shadow:0 3px 0 var(--gold)}
 .thr i{font-style:normal;background:var(--crak);color:#fff;border-radius:999px;padding:0 7px;font-size:12px}
+.back{border:0;background:rgba(255,255,255,.1);color:var(--text);border-radius:999px;padding:8px 14px;font-weight:900;font-size:14px;margin-top:16px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.15)}
 .onlyorg{text-align:center;color:var(--muted);font-weight:700;font-size:14px;margin:18px 0 0;padding:10px;border-radius:14px;background:rgba(0,0,0,.18)}
 
 /* chat */
@@ -275,7 +276,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 </div>
 
 <nav class="tabs hidden" id="tabs" role="tablist">
-  <button type="button" role="tab" data-tab="events" aria-selected="true"><span class="ic">東</span>Events</button>
+  <button type="button" role="tab" data-tab="events" aria-selected="true"><span class="ic">東</span>Events<span class="dotn hidden" id="evDot"></span></button>
   <button type="button" role="tab" data-tab="chat" aria-selected="false"><span class="ic">南</span>Chat<span class="dotn hidden" id="chatDot"></span></button>
   <button type="button" role="tab" data-tab="members" aria-selected="false"><span class="ic">西</span>Members</button>
   <button type="button" role="tab" data-tab="admin" aria-selected="false" class="hidden" id="adminTab"><span class="ic">北</span>Admin</button>
@@ -288,7 +289,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 <script>
 (() => {
   // Bump VERSION here AND in version.json on every push.
-  const VERSION = "1.4";
+  const VERSION = "1.5";
 
   const LEVELS = [
     { id: "beginner",    label: "Beginner",        short: "Beginners",   blurb: "New to mahjong or still learning", zh: "一", c: "var(--bam)" },
@@ -575,7 +576,10 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
   };
 
   // ---------- tabs ----------
-  document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => setTab(b.dataset.tab));
+  document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => {
+    if (b.dataset.tab === "chat") { thread = "news"; store.set("thread", thread); }   // the Chat tab is always league news
+    setTab(b.dataset.tab);
+  });
   function setTab(t) {
     if (t === "admin" && !pin) t = "events";
     tab = t; store.set("tab", t); render(); window.scrollTo(0, 0);
@@ -593,18 +597,21 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
     if (!joined) { document.body.classList.remove("chatting"); $("#composer").classList.add("hidden"); return renderWelcome(); }
     if (tab === "admin" && !pin) tab = "events";
     $("#hi").textContent = `Hi, ${me.name.split(" ")[0]}`;
-    document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
-    const chatting = tab === "chat";
     if (thread !== "news" && !data.events.some(e => e.id === thread)) thread = "news";
+    const inEventChat = tab === "chat" && thread !== "news";
+    document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", String(inEventChat ? b.dataset.tab === "events" : b.dataset.tab === tab)));
+    const chatting = tab === "chat";
     const canPost = thread !== "news" || !!pin;
     $("#composer").classList.toggle("hidden", !chatting || !canPost);
     document.body.classList.toggle("chatting", chatting && canPost);
     $("#chatInput").placeholder = thread === "news" ? "Post to league news" : "Message this night's chat";
     if (chatting) markSeen(thread);
-    const threads = ["news", ...new Set(data.messages.map(threadOf))];
-    const unread = [...new Set(threads)].reduce((n, t) => n + unreadIn(t), 0);
+    const unread = unreadIn("news");
+    const evUnread = [...new Set(data.messages.filter(m => m.event_id).map(threadOf))].reduce((n, t) => n + unreadIn(t), 0);
     $("#chatDot").textContent = unread > 9 ? "9+" : unread;
-    $("#chatDot").classList.toggle("hidden", !unread || chatting);
+    $("#chatDot").classList.toggle("hidden", !unread || (chatting && thread === "news"));
+    $("#evDot").textContent = evUnread > 9 ? "9+" : evUnread;
+    $("#evDot").classList.toggle("hidden", !evUnread || inEventChat);
     ({ events: renderEvents, chat: renderChat, members: renderMembers, admin: renderAdmin }[tab] || renderEvents)();
   }
 
@@ -776,9 +783,6 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
   // ----- chat -----
   function renderChat() {
     let html = "", lastDay = "";
-    const t0 = todayStr();
-    const chips = [{ id: "news", label: "📣 League news" }, ...data.events.filter(e => e.day >= t0 || e.id === thread)
-      .map(e => ({ id: e.id, label: `${parseDay(e.day).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${e.title}` }))];
     for (const m of data.messages.filter(m => threadOf(m) === thread)) {
       const dt = new Date(m.created_at), dayKey = dt.toDateString();
       if (dayKey !== lastDay) {
@@ -796,14 +800,13 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
     }
     const nearBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 160;
     $("#main").innerHTML = `
-      <div class="head"><div><h2>${thread === "news" ? "League news" : esc(evTitle(thread))}</h2><p>${thread === "news" ? "Announcements from the organizer." : "Chat with everyone about this night."}</p></div></div>
-      <div class="threads">${chips.map(c => { const u = c.id === thread ? 0 : unreadIn(c.id);
-        return `<button type="button" class="thr${c.id === thread ? " on" : ""}" data-thread="${c.id}">${esc(c.label)}${u ? `<i>${u}</i>` : ""}</button>`; }).join("")}</div>
+      <div class="head"><div><h2>${thread === "news" ? "League news" : esc(evTitle(thread))}</h2><p>${thread === "news" ? "Announcements from the organizer." : (() => { const e = data.events.find(x => x.id === thread); return `${esc(longDate(e.day))} · chat with everyone about this night.`; })()}</p></div></div>
+      ${thread === "news" ? "" : `<button type="button" class="back" id="backToEv">← Back to events</button>`}
       <div class="chat" id="chatList">${html || (thread === "news"
         ? `<div class="empty"><div class="big">No news yet</div>${pin ? "Post announcements for the whole league here." : "The organizer's announcements show up here."}</div>`
         : `<div class="empty"><div class="big">Start the chat 👋</div>Ask questions, plan rides or say what you're bringing.</div>`)}</div>
-      ${thread === "news" && !pin ? `<p class="onlyorg">Only the organizer posts here. To chat, pick a night above or tap 💬 on an event.</p>` : ""}`;
-    document.querySelectorAll("[data-thread]").forEach(b => b.onclick = () => { thread = b.dataset.thread; store.set("thread", thread); render(); requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight)); });
+      ${thread === "news" && !pin ? `<p class="onlyorg">Only the organizer posts here. To chat about a night, tap 💬 Event chat on its card in Events.</p>` : ""}`;
+    const bk = $("#backToEv"); if (bk) bk.onclick = () => { const id = thread; thread = "news"; store.set("thread", thread); setTab("events"); jumpTo(id); };
     document.querySelectorAll("[data-delmsg]").forEach(b => b.onclick = async () => {
       if (!confirmTap(b, "Tap again to delete")) return;
       try { await api.deleteMessage(pin, Number(b.dataset.delmsg) || b.dataset.delmsg); await refresh(); render(); } catch (e) { toast(e.message); }
