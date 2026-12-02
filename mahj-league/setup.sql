@@ -163,24 +163,6 @@ end $$;
 alter table league_events add column if not exists cost numeric(8,2) not null default 0;
 alter table league_rsvps add column if not exists paid boolean not null default false;
 
-drop function if exists league_save_event(text, uuid, text, date, time, text, text);
-create or replace function league_save_event(p_pin text, p_id uuid, p_title text, p_day date,
-  p_time time, p_location text, p_notes text, p_cost numeric)
-returns uuid language plpgsql security definer set search_path = public as $$
-declare eid uuid;
-begin
-  if not league_admin_ok(p_pin) then raise exception 'Wrong admin PIN'; end if;
-  if p_id is null then
-    insert into league_events (title, day, start_time, location, notes, cost)
-    values (p_title, p_day, p_time, coalesce(p_location,''), coalesce(p_notes,''), coalesce(p_cost,0)) returning id into eid;
-  else
-    update league_events set title = p_title, day = p_day, start_time = p_time,
-      location = coalesce(p_location,''), notes = coalesce(p_notes,''), cost = coalesce(p_cost,0)
-      where id = p_id returning id into eid;
-  end if;
-  return eid;
-end $$;
-
 create or replace function league_mark_paid(p_pin text, p_event uuid, p_member uuid, p_paid boolean)
 returns void language plpgsql security definer set search_path = public as $$
 begin
@@ -225,6 +207,67 @@ begin
   if mid is null then raise exception 'Please register again'; end if;
   if length(trim(coalesce(p_body,''))) = 0 then return; end if;
   insert into league_messages (member_id, name, body) values (mid, nm, left(trim(p_body), 1000));
+end $$;
+
+-- ---------- private events (version 1.6) ----------
+alter table league_events add column if not exists private boolean not null default false;
+
+-- the public list only shows public events
+drop policy if exists "anyone can read" on league_events;
+create policy "anyone can read" on league_events for select using (not private);
+
+-- chat messages in private events are hidden too (fetched below by people with the link)
+drop policy if exists "anyone can read" on league_messages;
+create policy "anyone can read" on league_messages for select
+  using (event_id is null or exists (select 1 from league_events e where e.id = event_id and not e.private));
+
+-- someone opening an event link
+create or replace function league_event_by_id(p_id uuid) returns setof league_events
+language sql security definer set search_path = public as $$
+  select * from league_events where id = p_id
+$$;
+
+-- private events this member signed up for (so they still see them on a new phone)
+create or replace function league_my_events(p_token uuid) returns setof league_events
+language sql security definer set search_path = public as $$
+  select e.* from league_events e
+  join league_rsvps r on r.event_id = e.id
+  join league_members m on m.id = r.member_id
+  where m.token = p_token
+$$;
+
+-- the organizer sees everything
+create or replace function league_admin_events(p_pin text) returns setof league_events
+language plpgsql security definer set search_path = public as $$
+begin
+  if not league_admin_ok(p_pin) then raise exception 'Wrong admin PIN'; end if;
+  return query select * from league_events order by day, start_time;
+end $$;
+
+-- chat for one event (works for private events when you have the link)
+create or replace function league_event_messages(p_event uuid) returns setof league_messages
+language sql security definer set search_path = public as $$
+  select * from league_messages where event_id = p_event order by id desc limit 300
+$$;
+
+drop function if exists league_save_event(text, uuid, text, date, time, text, text, numeric);
+create or replace function league_save_event(p_pin text, p_id uuid, p_title text, p_day date,
+  p_time time, p_location text, p_notes text, p_cost numeric, p_private boolean)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare eid uuid;
+begin
+  if not league_admin_ok(p_pin) then raise exception 'Wrong admin PIN'; end if;
+  if p_id is null then
+    insert into league_events (title, day, start_time, location, notes, cost, private)
+    values (p_title, p_day, p_time, coalesce(p_location,''), coalesce(p_notes,''), coalesce(p_cost,0), coalesce(p_private,false))
+    returning id into eid;
+  else
+    update league_events set title = p_title, day = p_day, start_time = p_time,
+      location = coalesce(p_location,''), notes = coalesce(p_notes,''), cost = coalesce(p_cost,0),
+      private = coalesce(p_private,false)
+      where id = p_id returning id into eid;
+  end if;
+  return eid;
 end $$;
 
 -- Live updates
