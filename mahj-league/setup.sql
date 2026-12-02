@@ -6,7 +6,7 @@
 create table if not exists league_settings (key text primary key, value text not null);
 alter table league_settings enable row level security;
 insert into league_settings values ('admin_pin', '1234')
-  on conflict (key) do update set value = excluded.value;
+  on conflict (key) do nothing;   -- to change the PIN later: update league_settings set value = 'NEW' where key = 'admin_pin';
 
 create extension if not exists pgcrypto;
 
@@ -148,22 +148,6 @@ begin
   return query select m.id, m.name, m.phone, m.level, m.created_at from league_members m order by m.name;
 end $$;
 
-create or replace function league_save_event(p_pin text, p_id uuid, p_title text, p_day date,
-  p_time time, p_location text, p_notes text)
-returns uuid language plpgsql security definer set search_path = public as $$
-declare eid uuid;
-begin
-  if not league_admin_ok(p_pin) then raise exception 'Wrong admin PIN'; end if;
-  if p_id is null then
-    insert into league_events (title, day, start_time, location, notes)
-    values (p_title, p_day, p_time, coalesce(p_location,''), coalesce(p_notes,'')) returning id into eid;
-  else
-    update league_events set title = p_title, day = p_day, start_time = p_time,
-      location = coalesce(p_location,''), notes = coalesce(p_notes,'') where id = p_id returning id into eid;
-  end if;
-  return eid;
-end $$;
-
 create or replace function league_delete_event(p_pin text, p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
@@ -183,6 +167,48 @@ returns void language plpgsql security definer set search_path = public as $$
 begin
   if not league_admin_ok(p_pin) then raise exception 'Wrong admin PIN'; end if;
   delete from league_messages where id = p_id;
+end $$;
+
+-- ---------- payments (version 1.1) ----------
+alter table league_events add column if not exists cost numeric(8,2) not null default 0;
+alter table league_rsvps add column if not exists paid boolean not null default false;
+
+drop function if exists league_save_event(text, uuid, text, date, time, text, text);
+create or replace function league_save_event(p_pin text, p_id uuid, p_title text, p_day date,
+  p_time time, p_location text, p_notes text, p_cost numeric)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare eid uuid;
+begin
+  if not league_admin_ok(p_pin) then raise exception 'Wrong admin PIN'; end if;
+  if p_id is null then
+    insert into league_events (title, day, start_time, location, notes, cost)
+    values (p_title, p_day, p_time, coalesce(p_location,''), coalesce(p_notes,''), coalesce(p_cost,0)) returning id into eid;
+  else
+    update league_events set title = p_title, day = p_day, start_time = p_time,
+      location = coalesce(p_location,''), notes = coalesce(p_notes,''), cost = coalesce(p_cost,0)
+      where id = p_id returning id into eid;
+  end if;
+  return eid;
+end $$;
+
+create or replace function league_mark_paid(p_pin text, p_event uuid, p_member uuid, p_paid boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not league_admin_ok(p_pin) then raise exception 'Wrong admin PIN'; end if;
+  update league_rsvps set paid = p_paid where event_id = p_event and member_id = p_member;
+end $$;
+
+create or replace function league_get_venmo() returns text
+language sql security definer set search_path = public as $$
+  select value from league_settings where key = 'venmo'
+$$;
+
+create or replace function league_set_venmo(p_pin text, p_handle text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not league_admin_ok(p_pin) then raise exception 'Wrong admin PIN'; end if;
+  insert into league_settings values ('venmo', regexp_replace(trim(coalesce(p_handle,'')), '^@', ''))
+    on conflict (key) do update set value = excluded.value;
 end $$;
 
 -- Live updates

@@ -161,6 +161,17 @@ textarea.field{resize:vertical;min-height:70px;font-size:16px}
 .empty .big{font:400 26px/1.1 var(--display);color:var(--text);margin-bottom:8px}
 .rlabel{font:400 20px/1 var(--display);margin:24px 0 10px;color:var(--muted)}
 
+.paybtn{display:block;text-align:center;margin-top:10px;border-radius:14px;padding:13px;font-weight:900;font-size:17px;background:#008CFF;color:#fff;text-decoration:none;box-shadow:0 4px 0 #0062B3}
+.paybtn:active{transform:translateY(3px);box-shadow:none}
+.paynote{font-size:13px;font-weight:700;color:var(--soft);text-align:center;margin-top:8px}
+.paid{margin-top:10px;border-radius:12px;padding:10px;text-align:center;font-weight:900;background:#DDF0E2;color:#1E7D45}
+.paid.due{background:#F6E6C4;color:#7A5A0E}
+.payrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}
+.payrow:first-of-type{border-top:0}
+.payrow b{flex:1;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptog{border:0;border-radius:10px;padding:7px 12px;font-weight:900;font-size:13px;background:rgba(255,255,255,.12);color:var(--text);min-width:86px}
+.ptog.on{background:var(--bam);color:#05281A}
+
 /* chat */
 .chat{display:flex;flex-direction:column;gap:6px;padding-top:6px}
 .msg{max-width:82%;align-self:flex-start}
@@ -268,7 +279,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 <script>
 (() => {
   // Bump VERSION here AND in version.json on every push.
-  const VERSION = "1.0";
+  const VERSION = "1.1";
 
   const LEVELS = [
     { id: "beginner",    label: "Beginner",        short: "Beginners",   blurb: "New to mahjong or still learning", zh: "一", c: "var(--bam)" },
@@ -314,13 +325,14 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
     return {
       mode: "live",
       async load() {
-        const [roster, events, rsvps, msgs] = await Promise.all([
+        const [roster, events, rsvps, msgs, venmo] = await Promise.all([
           q(db.from("league_roster").select("*").order("created_at")),
           q(db.from("league_events").select("*").order("day").order("start_time", { nullsFirst: true })),
           q(db.from("league_rsvps").select("*").order("created_at")),
-          q(db.from("league_messages").select("*").order("id", { ascending: false }).limit(300))
+          q(db.from("league_messages").select("*").order("id", { ascending: false }).limit(300)),
+          rpc("league_get_venmo", {}).catch(() => null)
         ]);
-        return { roster, events, rsvps, messages: msgs.reverse() };
+        return { roster, events, rsvps, messages: msgs.reverse(), venmo: venmo || "" };
       },
       join: (name, phone, level) => rpc("league_join", { p_name: name, p_phone: phone, p_level: level }).then(one),
       signin: phone => rpc("league_signin", { p_phone: phone }).then(one),
@@ -329,7 +341,9 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
       say: (token, body) => rpc("league_say", { p_token: token, p_body: body }),
       adminCheck: pin => rpc("league_admin_check", { p_pin: pin }),
       adminMembers: pin => rpc("league_admin_members", { p_pin: pin }),
-      saveEvent: (pin, e) => rpc("league_save_event", { p_pin: pin, p_id: e.id || null, p_title: e.title, p_day: e.day, p_time: e.start_time || null, p_location: e.location || "", p_notes: e.notes || "" }),
+      saveEvent: (pin, e) => rpc("league_save_event", { p_pin: pin, p_id: e.id || null, p_title: e.title, p_day: e.day, p_time: e.start_time || null, p_location: e.location || "", p_notes: e.notes || "", p_cost: Number(e.cost) || 0 }),
+      markPaid: (pin, ev, member, paid) => rpc("league_mark_paid", { p_pin: pin, p_event: ev, p_member: member, p_paid: paid }),
+      setVenmo: (pin, handle) => rpc("league_set_venmo", { p_pin: pin, p_handle: handle }),
       deleteEvent: (pin, id) => rpc("league_delete_event", { p_pin: pin, p_id: id }),
       removeMember: (pin, id) => rpc("league_remove_member", { p_pin: pin, p_id: id }),
       deleteMessage: (pin, id) => rpc("league_delete_message", { p_pin: pin, p_id: id }),
@@ -354,7 +368,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
       mode: "local",
       async load() {
         const d = get();
-        return { roster: d.members.map(({ phone, token, ...r }) => r), events: [...d.events].sort((a, b) => (a.day + (a.start_time || "")).localeCompare(b.day + (b.start_time || ""))), rsvps: d.rsvps, messages: d.messages.slice(-300) };
+        return { roster: d.members.map(({ phone, token, ...r }) => r), events: [...d.events].sort((a, b) => (a.day + (a.start_time || "")).localeCompare(b.day + (b.start_time || ""))), rsvps: d.rsvps, messages: d.messages.slice(-300), venmo: d.venmo || "" };
       },
       async join(name, phone, level) {
         const d = get(), ph = digits(phone);
@@ -387,10 +401,12 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
       async adminMembers(pin) { const d = get(); needAdmin(d, pin); return d.members.map(({ token, ...r }) => r).sort((a, b) => a.name.localeCompare(b.name)); },
       async saveEvent(pin, e) {
         const d = get(); needAdmin(d, pin);
-        const row = { id: e.id || uid(), title: e.title, day: e.day, start_time: e.start_time || null, location: e.location || "", notes: e.notes || "", created_at: new Date().toISOString() };
+        const row = { id: e.id || uid(), title: e.title, day: e.day, start_time: e.start_time || null, location: e.location || "", notes: e.notes || "", cost: Number(e.cost) || 0, created_at: new Date().toISOString() };
         const i = d.events.findIndex(x => x.id === row.id); i >= 0 ? (d.events[i] = row) : d.events.push(row);
         put(d); changed("league_events"); return row.id;
       },
+      async markPaid(pin, ev, member, paid) { const d = get(); needAdmin(d, pin); const r = d.rsvps.find(x => x.event_id === ev && x.member_id === member); if (r) r.paid = paid; put(d); changed("league_rsvps"); },
+      async setVenmo(pin, handle) { const d = get(); needAdmin(d, pin); d.venmo = String(handle || "").trim().replace(/^@/, ""); put(d); },
       async deleteEvent(pin, id) { const d = get(); needAdmin(d, pin); d.events = d.events.filter(x => x.id !== id); d.rsvps = d.rsvps.filter(r => r.event_id !== id); put(d); changed("league_events"); },
       async removeMember(pin, id) { const d = get(); needAdmin(d, pin); d.members = d.members.filter(x => x.id !== id); d.rsvps = d.rsvps.filter(r => r.member_id !== id); put(d); changed("league_rsvps"); },
       async deleteMessage(pin, id) { const d = get(); needAdmin(d, pin); d.messages = d.messages.filter(x => x.id !== id); put(d); changed("league_messages"); },
@@ -403,7 +419,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
   let api;
   let me = store.get("me", null);             // { id, token, name, level }
   let pin = store.get("pin", null);           // admin PIN once unlocked
-  let data = { roster: [], events: [], rsvps: [], messages: [] };
+  let data = { roster: [], events: [], rsvps: [], messages: [], venmo: "" };
   let adminData = [];
   let tab = store.get("tab", "events");
   let lastSeenMsg = store.get("seenMsg", 0);
@@ -601,6 +617,9 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 
   // ----- events -----
   const goingFor = id => data.rsvps.filter(r => r.event_id === id);
+  const money = n => "$" + (Number(n) % 1 ? Number(n).toFixed(2) : Number(n));
+  const myRsvp = id => data.rsvps.find(r => r.event_id === id && r.member_id === me.id);
+  const venmoLink = e => `https://venmo.com/?txn=pay&audience=private&recipients=${encodeURIComponent(data.venmo)}&amount=${encodeURIComponent(Number(e.cost))}&note=${encodeURIComponent(e.title + " " + e.day)}`;
   const amIn = id => data.rsvps.some(r => r.event_id === id && r.member_id === me.id);
 
   function eventCard(e, past) {
@@ -616,6 +635,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
           <h3>${esc(e.title)}</h3>
           <div class="meta">
             <span>${esc(longDate(e.day))}${e.start_time ? ` at ${fmtTime(e.start_time)}` : ""}</span>
+            ${Number(e.cost) > 0 ? `<span>💵 ${money(e.cost)} per person</span>` : ""}
             ${e.location ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.location)}" target="_blank" rel="noopener">📍 ${esc(e.location)}</a>` : ""}
           </div>
         </div>
@@ -624,7 +644,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
       ${past ? "" : `<div class="go">
         <button type="button" class="inbtn${mine ? " on" : ""}" data-rsvp="${e.id}">${mine ? "✓ You're in" : "I'm in"}</button>
         <button type="button" class="cal" data-ics="${e.id}" aria-label="Add to calendar">+ Calendar</button>
-      </div>`}
+      </div>${payRow(e)}`}
       <div class="who">
         <div class="cnt">${names.length ? `${names.length} ${past ? "came" : "coming"}` : (past ? "Nobody signed up" : "Be the first to sign up")}
           ${names.length >= 4 ? `<span>${tables} table${tables === 1 ? "" : "s"} of 4${names.length % 4 ? ` + ${names.length % 4}` : ""}</span>` : ""}</div>
@@ -632,6 +652,15 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
         ${names.length ? `<div class="names">${names.map(n => `<span class="badge" style="--lc:${LV[n.level]?.c}"><i>${LV[n.level]?.zh || "一"}</i>${esc(n.name)}</span>`).join("")}</div>` : ""}
       </div>
     </article>`;
+  }
+
+  function payRow(e) {
+    const r = myRsvp(e.id);
+    if (!r || !(Number(e.cost) > 0)) return "";
+    if (r.paid) return `<div class="paid">✓ Paid ${money(e.cost)}. Thank you!</div>`;
+    if (!data.venmo) return `<div class="paid due">${money(e.cost)} due. The organizer will tell you how to pay.</div>`;
+    return `<a class="paybtn" href="${venmoLink(e)}" target="_blank" rel="noopener">Pay ${money(e.cost)} with Venmo</a>
+      <div class="paynote">Paying @${esc(data.venmo)}. The organizer marks you paid once it comes in.</div>`;
   }
 
   function renderEvents() {
@@ -821,6 +850,13 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
         ${upcoming.map(e => `<div class="adm-ev"><div class="nm"><b>${esc(e.title)}</b><small>${esc(longDate(e.day))}${e.start_time ? " · " + fmtTime(e.start_time) : ""} · ${goingFor(e.id).length} going</small></div>
           <button type="button" data-edit="${e.id}">Edit</button></div>`).join("") || `<p class="m">No upcoming events. Tap + New event.</p>`}
       </div>
+      ${upcoming.filter(e => Number(e.cost) > 0).map(e => { const g = goingFor(e.id), paid = g.filter(r => r.paid).length;
+        return `<div class="card"><h3>Payments: ${esc(e.title)}</h3><p class="m">${esc(longDate(e.day))} · ${money(e.cost)} each · ${paid} of ${g.length} paid · ${money(paid * Number(e.cost))} in</p>
+          <div style="margin-top:8px">${g.map(r => `<div class="payrow"><b>${esc(nameOf(r.member_id))}</b>
+            <button type="button" class="ptog${r.paid ? " on" : ""}" data-paid="${e.id}|${r.member_id}|${r.paid ? 0 : 1}">${r.paid ? "✓ Paid" : "Mark paid"}</button></div>`).join("") || `<p class="m">Nobody has signed up yet.</p>`}</div></div>`; }).join("")}
+      <div class="card"><h3>Venmo</h3><p class="m">${data.venmo ? `People pay @${esc(data.venmo)} for events that have a cost.` : "Add your Venmo username so people can pay for events."}</p>
+        <div class="row" style="margin-top:10px"><input class="field grow" id="venmoIn" style="width:auto" placeholder="@your-venmo" value="${data.venmo ? "@" + esc(data.venmo) : ""}" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button class="btn btn-gold" type="button" id="venmoSave">Save</button></div></div>
       <div class="card"><div class="row"><div class="grow"><h3>Members</h3><p class="m">${adminData.length} signed up</p></div>
         ${phones.length ? `<button class="btn btn-ghost" type="button" id="copyNums">Copy all numbers</button>` : ""}</div>
         <div class="mlist" style="margin-top:12px">${adminData.map(m => { const l = LV[m.level] || LEVELS[0];
@@ -830,6 +866,13 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
       </div>
       <p style="text-align:center;margin-top:18px"><button type="button" class="link" id="lockAdmin">Lock admin on this phone</button></p>`;
     $("#aNew").onclick = () => openEventForm();
+    document.querySelectorAll("[data-paid]").forEach(b => b.onclick = async () => {
+      const [ev, mem, v] = b.dataset.paid.split("|"); b.disabled = true;
+      try { await api.markPaid(pin, ev, mem, v === "1"); await refresh(); render(); } catch (e) { toast(e.message); b.disabled = false; }
+    });
+    $("#venmoSave").onclick = async () => {
+      try { await api.setVenmo(pin, $("#venmoIn").value); await refresh(); render(); toast("Venmo saved"); } catch (e) { toast(e.message); }
+    };
     document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => openEventForm(data.events.find(e => e.id === b.dataset.edit)));
     const cn = $("#copyNums"); if (cn) cn.onclick = async () => {
       const txt = adminData.map(m => `${m.name}: ${fmtPhone(m.phone)}`).join("\n");
@@ -843,11 +886,13 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
   }
 
   function openEventForm(e) {
-    const isNew = !e; e = e || { title: "Mahjong night", day: "", start_time: "18:30", location: "", notes: "" };
+    const isNew = !e; e = e || { title: "Mahjong night", day: "", start_time: "18:30", location: "", notes: "", cost: 0 };
     openSheet(`<h3>${isNew ? "New event" : "Edit event"}</h3><p class="lead">${isNew ? "Everyone gets an alert when it's posted." : "Changes show up for everyone right away."}</p>
       <label class="f" for="fTitle">Title</label><input class="field" id="fTitle" value="${esc(e.title)}" maxlength="80">
       <div class="two"><div><label class="f" for="fDay">Date</label><input class="field" id="fDay" type="date" value="${esc(e.day)}"></div>
         <div><label class="f" for="fTime">Start time</label><input class="field" id="fTime" type="time" value="${esc((e.start_time || "").slice(0, 5))}"></div></div>
+      <label class="f" for="fCost">Cost per person (leave blank if free)</label>
+      <input class="field" id="fCost" type="number" inputmode="decimal" min="0" step="0.5" placeholder="$0" value="${Number(e.cost) > 0 ? Number(e.cost) : ""}">
       <label class="f" for="fLoc">Location</label><input class="field" id="fLoc" value="${esc(e.location)}" placeholder="Address or place name" maxlength="200">
       <label class="f" for="fNotes">Notes (optional)</label><textarea class="field" id="fNotes" placeholder="Bring your 2026 card, snacks welcome" maxlength="1000">${esc(e.notes)}</textarea>
       <div class="err" id="fErr"></div>
@@ -859,7 +904,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
       try { await api.deleteEvent(pin, e.id); closeSheet(); await refresh(); render(); toast("Event deleted"); } catch (er) { $("#fErr").textContent = er.message; }
     };
     $("#fSave").onclick = async () => {
-      const row = { id: isNew ? null : e.id, title: $("#fTitle").value.trim(), day: $("#fDay").value, start_time: $("#fTime").value || null, location: $("#fLoc").value.trim(), notes: $("#fNotes").value.trim() };
+      const row = { id: isNew ? null : e.id, title: $("#fTitle").value.trim(), day: $("#fDay").value, start_time: $("#fTime").value || null, location: $("#fLoc").value.trim(), notes: $("#fNotes").value.trim(), cost: Math.max(0, Number($("#fCost").value) || 0) };
       if (!row.title) return $("#fErr").textContent = "Please add a title.";
       if (!row.day) return $("#fErr").textContent = "Please pick a date.";
       try { const id = await api.saveEvent(pin, row); closeSheet(); await refresh(); setTab("events"); jumpTo(id); toast(isNew ? "Posted!" : "Saved"); }
