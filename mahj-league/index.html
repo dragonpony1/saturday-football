@@ -279,7 +279,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 <script>
 (() => {
   // Bump VERSION here AND in version.json on every push.
-  const VERSION = "1.1";
+  const VERSION = "1.2";
 
   const LEVELS = [
     { id: "beginner",    label: "Beginner",        short: "Beginners",   blurb: "New to mahjong or still learning", zh: "一", c: "var(--bam)" },
@@ -635,7 +635,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
           <h3>${esc(e.title)}</h3>
           <div class="meta">
             <span>${esc(longDate(e.day))}${e.start_time ? ` at ${fmtTime(e.start_time)}` : ""}</span>
-            ${Number(e.cost) > 0 ? `<span>💵 ${money(e.cost)} per person</span>` : ""}
+            ${Number(e.cost) > 0 ? `<span>💵 ${money(e.cost)} per person</span>` : `<span>🎉 Free</span>`}
             ${e.location ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.location)}" target="_blank" rel="noopener">📍 ${esc(e.location)}</a>` : ""}
           </div>
         </div>
