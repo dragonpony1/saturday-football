@@ -121,16 +121,6 @@ begin
   end if;
 end $$;
 
-create or replace function league_say(p_token uuid, p_body text)
-returns void language plpgsql security definer set search_path = public as $$
-declare mid uuid; nm text;
-begin
-  select m.id, m.name into mid, nm from league_members m where m.token = p_token;
-  if mid is null then raise exception 'Please register again'; end if;
-  if length(trim(coalesce(p_body,''))) = 0 then return; end if;
-  insert into league_messages (member_id, name, body) values (mid, nm, left(trim(p_body), 1000));
-end $$;
-
 -- ---------- admin functions (need the PIN) ----------
 create or replace function league_admin_ok(p_pin text) returns boolean
 language sql security definer set search_path = public as $$
@@ -209,6 +199,32 @@ begin
   if not league_admin_ok(p_pin) then raise exception 'Wrong admin PIN'; end if;
   insert into league_settings values ('venmo', regexp_replace(trim(coalesce(p_handle,'')), '^@', ''))
     on conflict (key) do update set value = excluded.value;
+end $$;
+
+-- ---------- event chats (version 1.3) ----------
+alter table league_messages add column if not exists event_id uuid references league_events(id) on delete cascade;
+
+drop function if exists league_say(uuid, text);
+create or replace function league_say(p_token uuid, p_body text, p_event uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare mid uuid; nm text;
+begin
+  select m.id, m.name into mid, nm from league_members m where m.token = p_token;
+  if mid is null then raise exception 'Please register again'; end if;
+  if p_event is null then raise exception 'Only the organizer can post in league news'; end if;
+  if length(trim(coalesce(p_body,''))) = 0 then return; end if;
+  insert into league_messages (member_id, name, body, event_id) values (mid, nm, left(trim(p_body), 1000), p_event);
+end $$;
+
+create or replace function league_announce(p_pin text, p_token uuid, p_body text)
+returns void language plpgsql security definer set search_path = public as $$
+declare mid uuid; nm text;
+begin
+  if not league_admin_ok(p_pin) then raise exception 'Only the organizer can post in league news'; end if;
+  select m.id, m.name into mid, nm from league_members m where m.token = p_token;
+  if mid is null then raise exception 'Please register again'; end if;
+  if length(trim(coalesce(p_body,''))) = 0 then return; end if;
+  insert into league_messages (member_id, name, body) values (mid, nm, left(trim(p_body), 1000));
 end $$;
 
 -- Live updates

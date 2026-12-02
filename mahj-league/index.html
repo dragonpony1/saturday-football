@@ -37,7 +37,7 @@ body{
   color:var(--text); font:500 16px/1.45 var(--body); min-height:100vh;
   padding-bottom:calc(84px + env(safe-area-inset-bottom)); -webkit-tap-highlight-color:transparent;
 }
-body.chatting{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+body.chatting{padding-bottom:calc(165px + env(safe-area-inset-bottom))}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 a{color:inherit}
@@ -172,6 +172,15 @@ textarea.field{resize:vertical;min-height:70px;font-size:16px}
 .ptog{border:0;border-radius:10px;padding:7px 12px;font-weight:900;font-size:13px;background:rgba(255,255,255,.12);color:var(--text);min-width:86px}
 .ptog.on{background:var(--bam);color:#05281A}
 
+.evchat{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;border:0;border-radius:14px;padding:11px;font-weight:900;font-size:15px;background:var(--jade);color:var(--ivory)}
+.evchat i{font-style:normal;background:var(--crak);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px}
+.threads{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin:0 -2px;scrollbar-width:none}
+.threads::-webkit-scrollbar{display:none}
+.thr{flex:none;border:0;border-radius:999px;padding:8px 14px;font-weight:900;font-size:14px;background:rgba(255,255,255,.1);color:var(--text);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.15);display:flex;gap:6px;align-items:center;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thr.on{background:var(--ivory);color:var(--ink);box-shadow:0 3px 0 var(--gold)}
+.thr i{font-style:normal;background:var(--crak);color:#fff;border-radius:999px;padding:0 7px;font-size:12px}
+.onlyorg{text-align:center;color:var(--muted);font-weight:700;font-size:14px;margin:18px 0 0;padding:10px;border-radius:14px;background:rgba(0,0,0,.18)}
+
 /* chat */
 .chat{display:flex;flex-direction:column;gap:6px;padding-top:6px}
 .msg{max-width:82%;align-self:flex-start}
@@ -185,7 +194,7 @@ textarea.field{resize:vertical;min-height:70px;font-size:16px}
 .msg .rm{border:0;background:transparent;color:#FFB4A8;font-size:12px;font-weight:800;padding:0 0 0 6px}
 .sys{align-self:center;font-size:13px;font-weight:800;color:var(--muted);background:rgba(0,0,0,.2);border-radius:999px;padding:4px 12px;margin:8px 0}
 .day{align-self:center;font-size:12px;font-weight:900;color:var(--gold);margin:12px 0 2px;letter-spacing:.4px;text-transform:uppercase}
-.composer{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));z-index:19;padding:8px 12px;background:rgba(6,42,34,.96);border-top:1px solid rgba(255,255,255,.08)}
+.composer{position:fixed;left:0;right:0;bottom:calc(78px + env(safe-area-inset-bottom));z-index:19;padding:8px 12px;background:rgba(6,42,34,.96);border-top:1px solid rgba(255,255,255,.08)}
 .composer form{max-width:560px;margin:0 auto;display:flex;gap:8px;align-items:flex-end}
 .composer textarea{flex:1;min-height:46px;max-height:120px;resize:none;border:0;border-radius:22px;padding:12px 16px;background:var(--ivory);color:var(--ink);font-weight:600;font-size:16px}
 .composer button{border:0;border-radius:999px;height:46px;padding:0 18px;font-weight:900;background:var(--gold);color:var(--ink)}
@@ -279,7 +288,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 <script>
 (() => {
   // Bump VERSION here AND in version.json on every push.
-  const VERSION = "1.2";
+  const VERSION = "1.3";
 
   const LEVELS = [
     { id: "beginner",    label: "Beginner",        short: "Beginners",   blurb: "New to mahjong or still learning", zh: "一", c: "var(--bam)" },
@@ -338,7 +347,8 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
       signin: phone => rpc("league_signin", { p_phone: phone }).then(one),
       updateMe: (token, name, level) => rpc("league_update_me", { p_token: token, p_name: name, p_level: level }).then(one),
       rsvp: (token, ev, going) => rpc("league_rsvp", { p_token: token, p_event: ev, p_going: going }),
-      say: (token, body) => rpc("league_say", { p_token: token, p_body: body }),
+      say: (token, body, ev) => rpc("league_say", { p_token: token, p_body: body, p_event: ev }),
+      announce: (pin, token, body) => rpc("league_announce", { p_pin: pin, p_token: token, p_body: body }),
       adminCheck: pin => rpc("league_admin_check", { p_pin: pin }),
       adminMembers: pin => rpc("league_admin_members", { p_pin: pin }),
       saveEvent: (pin, e) => rpc("league_save_event", { p_pin: pin, p_id: e.id || null, p_title: e.title, p_day: e.day, p_time: e.start_time || null, p_location: e.location || "", p_notes: e.notes || "", p_cost: Number(e.cost) || 0 }),
@@ -392,9 +402,15 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
         if (going) d.rsvps.push({ event_id: ev, member_id: m.id, created_at: new Date().toISOString() });
         put(d); changed("league_rsvps");
       },
-      async say(token, body) {
+      async say(token, body, ev) {
         const d = get(), m = d.members.find(x => x.token === token); if (!m) throw new Error("Please register again");
-        d.messages.push({ id: d.n++, member_id: m.id, name: m.name, body: body.trim().slice(0, 1000), kind: "chat", created_at: new Date().toISOString() });
+        if (!ev) throw new Error("Only the organizer can post in league news");
+        d.messages.push({ id: d.n++, member_id: m.id, name: m.name, body: body.trim().slice(0, 1000), kind: "chat", event_id: ev, created_at: new Date().toISOString() });
+        put(d); changed("league_messages");
+      },
+      async announce(pin, token, body) {
+        const d = get(); needAdmin(d, pin); const m = d.members.find(x => x.token === token); if (!m) throw new Error("Please register again");
+        d.messages.push({ id: d.n++, member_id: m.id, name: m.name, body: body.trim().slice(0, 1000), kind: "chat", event_id: null, created_at: new Date().toISOString() });
         put(d); changed("league_messages");
       },
       async adminCheck(pin) { return pin === get().pin; },
@@ -422,7 +438,13 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
   let data = { roster: [], events: [], rsvps: [], messages: [], venmo: "" };
   let adminData = [];
   let tab = store.get("tab", "events");
-  let lastSeenMsg = store.get("seenMsg", 0);
+  let lastSeenMsg = store.get("seenMsg", 0);   // baseline: nothing before this counts as unread
+  let seen = store.get("seenThreads", {});      // thread -> last message id seen
+  let thread = store.get("thread", "news");     // "news" or an event id
+  const threadOf = m => m.event_id || "news";
+  const unreadIn = t => data.messages.filter(m => threadOf(m) === t && m.kind === "chat" && m.member_id !== me.id && m.id > Math.max(lastSeenMsg, seen[t] || 0)).length;
+  const markSeen = t => { const ms = data.messages.filter(m => threadOf(m) === t); if (ms.length) { seen[t] = ms[ms.length - 1].id; store.set("seenThreads", seen); } };
+  const evTitle = id => (data.events.find(e => e.id === id) || {}).title || "an event";
   let welcomeMode = "join";                   // join | signin
   let pendingLevel = null;
   let activityTarget = null;
@@ -485,8 +507,9 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
         const who = nameOf(n.member_id), ev = data.events.find(e => e.id === n.event_id);
         if (ev) showActivity(`${who} is in for ${ev.title}`, { tab: "events", event: ev.id });
       }
-      if (table === "league_messages" && n.member_id !== me.id && tab !== "chat") {
-        showActivity(n.kind === "system" ? n.body : `${n.name}: ${n.body.slice(0, 60)}`, { tab: n.kind === "system" ? "members" : "chat" });
+      if (table === "league_messages" && n.member_id !== me.id && !(tab === "chat" && thread === threadOf(n))) {
+        if (n.kind === "system") showActivity(n.body, { tab: "members" });
+        else showActivity(n.event_id ? `${n.name} in ${evTitle(n.event_id)}: ${n.body.slice(0, 50)}` : `League news from ${n.name}: ${n.body.slice(0, 50)}`, { tab: "chat", thread: threadOf(n) });
       }
     }
     render();
@@ -502,6 +525,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
   $("#activityView").onclick = () => {
     $("#activity").classList.add("hidden");
     if (!activityTarget) return;
+    if (activityTarget.thread) { thread = activityTarget.thread; store.set("thread", thread); }
     setTab(activityTarget.tab);
     if (activityTarget.event) jumpTo(activityTarget.event);
   };
@@ -547,10 +571,14 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
     $("#hi").textContent = `Hi, ${me.name.split(" ")[0]}`;
     document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
     const chatting = tab === "chat";
-    document.body.classList.toggle("chatting", chatting);
-    $("#composer").classList.toggle("hidden", !chatting);
-    if (chatting) { const last = data.messages.length ? data.messages[data.messages.length - 1].id : 0; lastSeenMsg = last; store.set("seenMsg", last); }
-    const unread = data.messages.filter(m => m.id > lastSeenMsg && m.member_id !== me.id && m.kind === "chat").length;
+    if (thread !== "news" && !data.events.some(e => e.id === thread)) thread = "news";
+    const canPost = thread !== "news" || !!pin;
+    $("#composer").classList.toggle("hidden", !chatting || !canPost);
+    document.body.classList.toggle("chatting", chatting && canPost);
+    $("#chatInput").placeholder = thread === "news" ? "Post to league news" : "Message this night's chat";
+    if (chatting) markSeen(thread);
+    const threads = ["news", ...new Set(data.messages.map(threadOf))];
+    const unread = [...new Set(threads)].reduce((n, t) => n + unreadIn(t), 0);
     $("#chatDot").textContent = unread > 9 ? "9+" : unread;
     $("#chatDot").classList.toggle("hidden", !unread || chatting);
     ({ events: renderEvents, chat: renderChat, members: renderMembers, admin: renderAdmin }[tab] || renderEvents)();
@@ -644,7 +672,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
       ${past ? "" : `<div class="go">
         <button type="button" class="inbtn${mine ? " on" : ""}" data-rsvp="${e.id}">${mine ? "✓ You're in" : "I'm in"}</button>
         <button type="button" class="cal" data-ics="${e.id}" aria-label="Add to calendar">+ Calendar</button>
-      </div>${payRow(e)}`}
+      </div>${payRow(e)}${chatBtn(e)}`}
       <div class="who">
         <div class="cnt">${names.length ? `${names.length} ${past ? "came" : "coming"}` : (past ? "Nobody signed up" : "Be the first to sign up")}
           ${names.length >= 4 ? `<span>${tables} table${tables === 1 ? "" : "s"} of 4${names.length % 4 ? ` + ${names.length % 4}` : ""}</span>` : ""}</div>
@@ -652,6 +680,11 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
         ${names.length ? `<div class="names">${names.map(n => `<span class="badge" style="--lc:${LV[n.level]?.c}"><i>${LV[n.level]?.zh || "一"}</i>${esc(n.name)}</span>`).join("")}</div>` : ""}
       </div>
     </article>`;
+  }
+
+  function chatBtn(e) {
+    const n = data.messages.filter(m => m.event_id === e.id && m.kind === "chat").length, u = unreadIn(e.id);
+    return `<button type="button" class="evchat" data-chat="${e.id}">💬 Event chat${n ? ` · ${n} message${n === 1 ? "" : "s"}` : ""}${u ? `<i>${u} new</i>` : ""}</button>`;
   }
 
   function payRow(e) {
@@ -676,6 +709,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
       ${past.length ? `<div class="rlabel">Past nights</div><div class="events">${past.map(e => eventCard(e, true)).join("")}</div>` : ""}`;
     document.querySelectorAll("[data-jump]").forEach(b => b.onclick = () => jumpTo(b.dataset.jump));
     document.querySelectorAll("[data-rsvp]").forEach(b => b.onclick = () => toggleRsvp(b.dataset.rsvp, b));
+    document.querySelectorAll("[data-chat]").forEach(b => b.onclick = () => { thread = b.dataset.chat; store.set("thread", thread); setTab("chat"); });
     document.querySelectorAll("[data-ics]").forEach(b => b.onclick = () => downloadIcs(data.events.find(e => e.id === b.dataset.ics)));
     const nb = $("#newEv"); if (nb) nb.onclick = () => openEventForm();
   }
@@ -718,7 +752,10 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
   // ----- chat -----
   function renderChat() {
     let html = "", lastDay = "";
-    for (const m of data.messages) {
+    const t0 = todayStr();
+    const chips = [{ id: "news", label: "📣 League news" }, ...data.events.filter(e => e.day >= t0 || e.id === thread)
+      .map(e => ({ id: e.id, label: `${parseDay(e.day).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${e.title}` }))];
+    for (const m of data.messages.filter(m => threadOf(m) === thread)) {
       const dt = new Date(m.created_at), dayKey = dt.toDateString();
       if (dayKey !== lastDay) {
         lastDay = dayKey;
@@ -735,8 +772,14 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
     }
     const nearBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 160;
     $("#main").innerHTML = `
-      <div class="head"><div><h2>League chat</h2><p>Everyone in the league sees this.</p></div></div>
-      <div class="chat" id="chatList">${html || `<div class="empty"><div class="big">Say hello 👋</div>Messages to the whole league show up here.</div>`}</div>`;
+      <div class="head"><div><h2>${thread === "news" ? "League news" : esc(evTitle(thread))}</h2><p>${thread === "news" ? "Announcements from the organizer." : "Chat with everyone about this night."}</p></div></div>
+      <div class="threads">${chips.map(c => { const u = c.id === thread ? 0 : unreadIn(c.id);
+        return `<button type="button" class="thr${c.id === thread ? " on" : ""}" data-thread="${c.id}">${esc(c.label)}${u ? `<i>${u}</i>` : ""}</button>`; }).join("")}</div>
+      <div class="chat" id="chatList">${html || (thread === "news"
+        ? `<div class="empty"><div class="big">No news yet</div>${pin ? "Post announcements for the whole league here." : "The organizer's announcements show up here."}</div>`
+        : `<div class="empty"><div class="big">Start the chat 👋</div>Ask questions, plan rides or say what you're bringing.</div>`)}</div>
+      ${thread === "news" && !pin ? `<p class="onlyorg">Only the organizer posts here. To chat, pick a night above or tap 💬 on an event.</p>` : ""}`;
+    document.querySelectorAll("[data-thread]").forEach(b => b.onclick = () => { thread = b.dataset.thread; store.set("thread", thread); render(); requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight)); });
     document.querySelectorAll("[data-delmsg]").forEach(b => b.onclick = async () => {
       if (!confirmTap(b, "Tap again to delete")) return;
       try { await api.deleteMessage(pin, Number(b.dataset.delmsg) || b.dataset.delmsg); await refresh(); render(); } catch (e) { toast(e.message); }
@@ -752,7 +795,7 @@ body.chatting .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
     const body = chatInput.value.trim(); if (!body) return;
     chatInput.value = ""; chatInput.style.height = "auto";
     try {
-      await api.say(me.token, body);
+      if (thread === "news") await api.announce(pin, me.token, body); else await api.say(me.token, body, thread);
       await refresh(); render();
       window.scrollTo(0, document.body.scrollHeight);
     } catch (err) { chatInput.value = body; toast(err.message); }
