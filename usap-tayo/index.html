@@ -186,6 +186,41 @@ details.grp .plist{margin:0 0 10px}
 .fc .back{font:800 32px/1.15 var(--display);color:var(--sun);margin-top:14px}
 .fc .hint{color:var(--muted);font-size:13px;margin-top:16px}
 
+/* lessons */
+.lessons{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.lrow{display:flex;align-items:center;gap:12px;text-align:left;width:100%;border:1px solid var(--line);background:rgba(255,246,229,.05);border-radius:18px;padding:12px 14px;color:var(--cream)}
+.lrow .n{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:800 16px var(--display);background:rgba(255,246,229,.08);color:var(--muted)}
+.lrow.done .n{background:var(--leaf);color:var(--ink)}
+.lrow.next{border-color:var(--sun);background:rgba(255,181,71,.1)}
+.lrow.next .n{background:var(--sun);color:var(--ink)}
+.lrow .w{flex:1;min-width:0}
+.lrow .w b{display:block;font:800 17px/1.2 var(--display)}
+.lrow .w small{color:var(--muted);font-size:13px}
+.lrow .sc{font-size:13px;font-weight:800;color:var(--leaf)}
+.back{border:0;background:none;color:var(--sun);font-weight:800;padding:14px 0 0;font-size:15px}
+.note{background:rgba(60,198,201,.08);border:1px solid rgba(60,198,201,.3);border-radius:16px;padding:12px 14px;margin:12px 0;font-size:15px}
+.spk{flex:none;width:40px;height:40px;border-radius:12px;border:0;background:var(--sea);color:var(--ink);display:grid;place-items:center;font-size:16px}
+.spk.his{background:var(--sun)}
+.spk.play{padding:0;margin:0}
+.spk.ask{background:rgba(255,246,229,.08);color:var(--cream);border:1px solid var(--line)}
+.progress{height:8px;border-radius:999px;background:rgba(255,246,229,.1);overflow:hidden;margin:14px 0 6px}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--coral),var(--sun));border-radius:999px;transition:width .3s}
+.qprompt{font-size:14px;color:var(--muted);font-weight:700;margin:0 0 6px}
+.qbig{font:800 26px/1.2 var(--display);margin:0 0 16px}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{text-align:left;border:1px solid var(--line);background:rgba(255,246,229,.06);border-radius:14px;padding:13px 14px;font-weight:700;font-size:16px;color:var(--cream)}
+.opt.right{background:var(--leaf);color:var(--ink);border-color:var(--leaf)}
+.opt.wrong{background:var(--coral);color:var(--ink);border-color:var(--coral)}
+.slots{min-height:58px;display:flex;flex-wrap:wrap;gap:6px;padding:10px;border-radius:14px;border:2px dashed var(--line);margin-bottom:12px}
+.tiles{display:flex;flex-wrap:wrap;gap:6px}
+.tile{border:1px solid var(--line);background:var(--card-2);border-radius:10px;padding:8px 12px;font-weight:800;font-size:16px;color:var(--cream)}
+.tile.used{visibility:hidden}
+.slots .tile{background:var(--sun);color:var(--ink);border-color:var(--sun)}
+.fb{margin-top:14px;padding:12px 14px;border-radius:14px;font-weight:700}
+.fb.ok{background:rgba(89,201,135,.15);color:var(--leaf)}
+.fb.no{background:rgba(255,111,94,.15);color:#ffb0a6}
+.fb b{color:var(--cream)}
+
 /* nav */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(20,13,40,.97);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom));z-index:6}
 nav.tabs .wrap{display:flex;gap:4px}
@@ -258,6 +293,7 @@ dialog::backdrop{background:rgba(10,5,25,.7)}
 
 <nav class="tabs hidden" id="tabs"><div class="wrap">
   <button type="button" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Today</button>
+  <button type="button" data-tab="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/></svg>Learn</button>
   <button type="button" data-tab="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Usap<span class="dot hidden" id="chatDot"></span></button>
   <button type="button" data-tab="deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg>Phrases</button>
 </div></nav>
@@ -266,11 +302,12 @@ dialog::backdrop{background:rgba(10,5,25,.7)}
 
 <script src="config.js"></script>
 <script src="phrases.js"></script>
+<script src="lessons.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (() => {
   // Bump VERSION here AND in version.json on every push.
-  const VERSION = "1.0";
+  const VERSION = "1.1";
   const TABLE = "usap_events";
 
   const $ = s => document.querySelector(s);
@@ -291,7 +328,26 @@ dialog::backdrop{background:rgba(10,5,25,.7)}
   const dlg = $("#dlg"), sheet = $("#sheet");
   $("#ver").textContent = `Usap Tayo, version ${VERSION}`;
 
-  const STARTERS = window.USAP_STARTERS || [], TALK = window.USAP_TALK || [], DECK = window.USAP_DECK || [];
+  const STARTERS = window.USAP_STARTERS || [], TALK = window.USAP_TALK || [], DECK = window.USAP_DECK || [], LESSONS = window.USAP_LESSONS || [];
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  // ---------- read aloud ----------
+  // Prefer his recorded voice; else a Filipino phone voice if the phone has one.
+  let tlVoice = null;
+  function findVoice(){
+    if (!window.speechSynthesis) return;
+    const vs = speechSynthesis.getVoices();
+    tlVoice = vs.find(v => /^fil|^tl/i.test(v.lang)) || vs.find(v => /filipino|tagalog/i.test(v.name)) || null;
+    try{ if (me && tab === "learn") render(); }catch{}
+  }
+  if (window.speechSynthesis){ setTimeout(findVoice, 0); speechSynthesis.onvoiceschanged = findVoice; }
+  function speakTTS(text){
+    if (!tlVoice) return false;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/\.\.\./g, ""));
+    u.voice = tlVoice; u.lang = tlVoice.lang; u.rate = .85;
+    speechSynthesis.speak(u); return true;
+  }
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
   const dayNum = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
   const fmtDur = s => `${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,"0")}`;
@@ -404,6 +460,10 @@ dialog::backdrop{background:rgba(10,5,25,.7)}
     s.saved = [...byKey.values()].reverse();
     s.saved.forEach(x => s.savedKeys.add(keyOf(x.tl)));
     const learners = Object.keys(s.people).filter(n => s.people[n] === "learner");
+    s.lessons = {};
+    for (const m of s.msgs) if (m.kind === "lesson" && m.lesson){ const b = s.lessons[m.lesson]; if (!b || m.score > b.score) s.lessons[m.lesson] = { score:m.score, total:m.total, at:m.at }; }
+    s.voice = {};
+    for (const x of s.saved) if (x.audioId) s.voice[keyOf(x.tl)] = { id:x.audioId, from:x.from };
     for (const m of s.msgs) if (learners.includes(m.who)) s.activeDays.add(dayKey(new Date(m.at)));
     for (const x of s.saved) if (learners.includes(x.who)) s.activeDays.add(dayKey(new Date(x.at)));
     return s;
@@ -412,7 +472,7 @@ dialog::backdrop{background:rgba(10,5,25,.7)}
   const partnerName = () => Object.keys(S.people).find(n => n !== me?.name) || (me?.role === "learner" ? "your partner" : "her");
   const partnerRaw = () => Object.keys(S.people).find(n => n !== me?.name) || null;
   const isLearner = () => me?.role === "learner";
-  const NEEDS = new Set(["ask","check","hear","said","talk"]);
+  const NEEDS = new Set(["ask","check","hear","said","talk","lesson"]);
   function waiting(){
     if (!me) return [];
     return S.msgs.filter(m => m.who !== me.name && NEEDS.has(m.kind) && S.people[m.who] === "learner" &&
@@ -438,6 +498,7 @@ dialog::backdrop{background:rgba(10,5,25,.7)}
     $("#composer").classList.toggle("hidden", tab !== "chat");
     if (tab === "today") renderToday();
     else if (tab === "chat") renderChat();
+    else if (tab === "learn") renderLearn();
     else renderDeck();
   }
 
@@ -491,6 +552,12 @@ dialog::backdrop{background:rgba(10,5,25,.7)}
         <p>Something you wanted to say today? Ask ${esc(p)}.</p>
         <form class="askrow" id="quickAsk"><input class="field" id="quickIn" placeholder="e.g. Tell your tita the food was great" enterkeyhint="send"><button class="btn btn-sun" type="submit">Ask</button></form>
       </div>`;
+      const nl = nextLesson();
+      if (nl) h += `<div class="card">
+        <div class="kicker">On your own · 5 minutes</div>
+        <h3>${esc(nl.title)}</h3><p>${esc(nl.sub)} · lesson ${LESSONS.indexOf(nl) + 1} of ${LESSONS.length}</p>
+        <div class="btns"><button class="btn btn-sea grow" type="button" data-do="lesson" data-id="${nl.id}">Start lesson</button></div>
+      </div>`;
       if (talk) h += `<div class="card">
         <div class="kicker">Get ${esc(p)} talking</div>
         <h3>${esc(talk.en)}</h3>
@@ -510,6 +577,10 @@ dialog::backdrop{background:rgba(10,5,25,.7)}
           <div class="btns"><button class="btn btn-ghost grow" type="button" data-do="gochat">Send a voice note</button></div>`}
       </div>`;
       h += starterCard(st, true);
+      const cur = lastLesson();
+      if (cur) h += `<div class="card"><div class="kicker">She's learning</div>
+        <h3>${esc(cur.title)}</h3><p>Slip a couple of these into conversation: ${cur.items.slice(0, 4).map(i => `<b style="color:var(--cream)">${esc(i[0])}</b>`).join(", ")}</p>
+        <div class="btns"><button class="btn btn-ghost grow" type="button" data-do="golearn">See her lessons</button></div></div>`;
       h += `<div class="card"><div class="kicker">One small tip</div><p style="color:var(--cream)">${esc(HIM_TIPS[dayNum() % HIM_TIPS.length])}</p></div>`;
     }
     $("#main").innerHTML = h;
@@ -522,6 +593,8 @@ dialog::backdrop{background:rgba(10,5,25,.7)}
       if (d === "save") toggleSave(st.tl, st.mean);
       if (d === "talk"){ await add("msg", { kind:"talk", text: talk.tl, en: talk.en }); toast(`Sent. ${partnerName()} can answer with a voice clip.`); }
       if (d === "gochat") goTab("chat");
+      if (d === "lesson"){ openLesson(b.dataset.id); }
+      if (d === "golearn") goTab("learn");
     };
     const f = $("#quickAsk");
     if (f) f.onsubmit = async e => {
@@ -532,7 +605,7 @@ dialog::backdrop{background:rgba(10,5,25,.7)}
 
   function label(m){
     const p = m.who;
-    return { ask:"How do you say", check:"Check my Tagalog", hear:"Say this for me", said:"I said it!", talk:"Tell me about", chat:"", reply:"" }[m.kind] ?? "";
+    return { ask:"How do you say", check:"Check my Tagalog", hear:"Say this for me", said:"I said it!", lesson:"Finished a lesson", talk:"Tell me about", chat:"", reply:"" }[m.kind] ?? "";
   }
 
   function renderChat(){
@@ -739,6 +812,127 @@ dialog::backdrop{background:rgba(10,5,25,.7)}
     };
   }
 
+  // ---------- solo lessons ----------
+  let L = null; // { id, step:'learn'|'quiz'|'done', qs, qi, score, ans }
+  const nextLesson = () => LESSONS.find(l => !S.lessons[l.id]) || null;
+  function lastLesson(){
+    let best = null;
+    for (const l of LESSONS){ const r = S.lessons[l.id]; if (r && (!best || r.at > best.at)) best = { ...l, at:r.at }; }
+    return best || LESSONS[0] || null;
+  }
+  const norm = t => String(t).toLowerCase().replace(/[.,!?¿¡"]/g, "").replace(/\s+/g, " ").trim();
+
+  function speakBtn(tl, en){
+    const v = S.voice[keyOf(tl)];
+    if (v) return `<button class="spk his play" type="button" data-play="${v.id}" aria-label="Hear ${esc(v.from || partnerName())}"><i style="background:none;color:inherit;width:auto;height:auto">▶</i></button>`;
+    if (tlVoice) return `<button class="spk" type="button" data-tts="${esc(tl)}" aria-label="Hear it">🔊</button>`;
+    return isLearner() ? `<button class="spk ask" type="button" data-hear="${esc(tl)}" data-en="${esc(en)}" aria-label="Ask ${esc(partnerName())} to say it">🎧</button>` : "";
+  }
+
+  function openLesson(id){ L = { id, step:"learn" }; goTab("learn"); }
+
+  function buildQuiz(les){
+    const items = les.items.filter(i => i[1]);
+    const qs = [];
+    shuffle(items).forEach((it, n) => {
+      const others = shuffle(items.filter(x => x !== it)).slice(0, 3);
+      const toTl = n % 2 === 0;
+      qs.push({ type:"mc", prompt: toTl ? "How do you say" : "What does this mean?", q: toTl ? it[1] : it[0], speak: toTl ? null : it[0],
+        answer: toTl ? it[0] : it[1], opts: shuffle([it, ...others]).map(x => toTl ? x[0] : x[1]) });
+    });
+    if (tlVoice) shuffle(items).slice(0, 2).forEach(it => {
+      const others = shuffle(items.filter(x => x !== it)).slice(0, 3);
+      qs.push({ type:"mc", listen:true, prompt:"Listen. What did you hear?", q:"", speak: it[0], answer: it[1], opts: shuffle([it, ...others]).map(x => x[1]) });
+    });
+    const pool = LESSONS.filter(l => l !== les).flatMap(l => l.build.flatMap(b => b[0].split(" ")));
+    les.build.forEach(([tl, en]) => {
+      const words = tl.split(" ");
+      const extra = shuffle(pool.filter(w => !words.map(norm).includes(norm(w)))).slice(0, 2);
+      qs.push({ type:"build", prompt:"Put it in order", q: en, answer: tl, tiles: shuffle([...words, ...extra]).map((w, i) => ({ w, i })), picked: [] });
+    });
+    // multiple choice first, then sentence building
+    return [...shuffle(qs.filter(q => q.type === "mc")), ...qs.filter(q => q.type === "build")];
+  }
+
+  function renderLearn(){
+    const learner = isLearner(), p = partnerName();
+    if (!L || !LESSONS.find(l => l.id === L.id)){
+      L = null;
+      const done = Object.keys(S.lessons).length, nl = nextLesson();
+      let h = `<h2>${learner ? "Learn on your own" : "Her lessons"}</h2>
+        <p class="lead">${learner ? `Short lessons for when ${esc(p)} isn't around. About five minutes each, with a quick quiz at the end.` : `What she's working on by herself. Use a few of these words on her; that's the whole job.`}</p>
+        <div class="progress"><i style="width:${LESSONS.length ? done / LESSONS.length * 100 : 0}%"></i></div>
+        <p style="margin:0;color:var(--muted);font-size:13px;font-weight:700">${done} of ${LESSONS.length} done${learner && !tlVoice ? ` · This phone has no Filipino voice, so 🎧 asks ${esc(p)} to record it.` : ""}</p>
+        <div class="lessons">${LESSONS.map((l, i) => { const r = S.lessons[l.id];
+          return `<button class="lrow ${r ? "done" : l === nl ? "next" : ""}" type="button" data-les="${l.id}">
+            <span class="n">${r ? "✓" : i + 1}</span><span class="w"><b>${esc(l.title)}</b><small>${esc(l.sub)}</small></span>
+            ${r ? `<span class="sc">${r.score}/${r.total}</span>` : ""}</button>`; }).join("")}</div>`;
+      $("#main").innerHTML = h;
+      $("#main").onclick = e => { const b = e.target.closest("[data-les]"); if (b){ L = { id:b.dataset.les, step:"learn" }; render(); window.scrollTo(0,0); } };
+      return;
+    }
+    const les = LESSONS.find(l => l.id === L.id);
+    let h = `<button class="back" type="button" data-l="list">‹ All lessons</button>`;
+    if (L.step === "learn"){
+      h += `<h2>${esc(les.title)}</h2><p class="lead">${esc(les.sub)}</p>
+        <div class="note">${esc(les.intro)}</div>
+        <div class="plist">${les.items.map(([tl, en]) => `<div class="prow"><div class="w"><b>${esc(tl)}</b><small>${esc(en)}</small></div>${speakBtn(tl, en)}</div>`).join("")}</div>
+        <h3 style="font:800 18px var(--display);margin:20px 0 6px">In a sentence</h3>
+        <div class="plist">${les.build.map(([tl, en]) => `<div class="prow"><div class="w"><b>${esc(tl)}</b><small>${esc(en)}</small></div>${speakBtn(tl, en)}</div>`).join("")}</div>
+        ${learner ? `<div class="btns"><button class="btn btn-sun wide" type="button" data-l="quiz">I'm ready. Quiz me!</button></div>` : ""}`;
+    } else if (L.step === "quiz"){
+      const q = L.qs[L.qi];
+      h += `<div class="progress"><i style="width:${L.qi / L.qs.length * 100}%"></i></div>
+        <div class="card"><p class="qprompt">${esc(q.prompt)}</p>
+        ${q.listen ? `<button class="btn btn-sea" type="button" data-say="${esc(q.speak)}">🔊 Play again</button><div style="height:14px"></div>` : `<div class="qbig">${esc(q.q)}${q.speak ? ` <button class="spk" style="display:inline-grid;vertical-align:middle" type="button" data-say="${esc(q.speak)}" ${tlVoice ? "" : "hidden"}>🔊</button>` : ""}</div>`}`;
+      if (q.type === "mc"){
+        h += `<div class="opts">${q.opts.map((o, i) => `<button class="opt ${L.ans != null ? (o === q.answer ? "right" : i === L.ans ? "wrong" : "") : ""}" type="button" data-opt="${i}">${esc(o)}</button>`).join("")}</div>`;
+      } else {
+        h += `<div class="slots">${q.picked.map(i => `<button class="tile" type="button" data-unpick="${i}">${esc(q.tiles.find(t => t.i === i).w)}</button>`).join("")}</div>
+          <div class="tiles">${q.tiles.map(t => `<button class="tile ${q.picked.includes(t.i) ? "used" : ""}" type="button" data-pick="${t.i}">${esc(t.w)}</button>`).join("")}</div>
+          ${L.ans == null ? `<div class="btns"><button class="btn btn-sun wide" type="button" data-l="check" ${q.picked.length ? "" : "disabled"}>Check</button></div>` : ""}`;
+      }
+      if (L.ans != null){
+        h += `<div class="fb ${L.ok ? "ok" : "no"}">${L.ok ? ["Galing!","Tama!","Ang husay!","Sakto!"][L.qi % 4] : `Halos na! It's <b>${esc(q.answer)}</b>`}</div>
+          <div class="btns"><button class="btn btn-sun wide" type="button" data-l="next">${L.qi + 1 < L.qs.length ? "Next" : "Finish"}</button></div>`;
+      }
+      h += `</div>`;
+    } else {
+      const total = L.qs.length;
+      h += `<div class="hero" style="padding-top:20px"><svg><use href="#sun"/></svg><h1>${L.score === total ? "Perpekto!" : L.score >= total * .7 ? "Galing!" : "Kaya mo 'yan!"}</h1>
+        <p>${L.score} of ${total} right on “${esc(les.title)}”. ${esc(p.charAt(0).toUpperCase() + p.slice(1))} will see you finished it.</p></div>
+        <div class="card"><div class="kicker">Use it today</div><p style="color:var(--cream)">Try one of these on ${esc(p)}: ${les.build.slice(0, 2).map(b => `<b>${esc(b[0])}</b>`).join(" or ")}</p></div>
+        <div class="btns"><button class="btn btn-ghost grow" type="button" data-l="quiz">Try again</button>${nextLesson() ? `<button class="btn btn-sun grow" type="button" data-l="nextles">Next lesson</button>` : ""}</div>`;
+    }
+    $("#main").innerHTML = h;
+    if (L.step === "quiz" && L.ans == null && L.qs[L.qi].listen && !L.spoke){ L.spoke = true; setTimeout(() => speakTTS(L.qs[L.qi].speak), 250); }
+    $("#main").onclick = async e => {
+      const pl = e.target.closest("[data-play]"); if (pl) return play(pl.dataset.play, pl);
+      const tt = e.target.closest("[data-tts],[data-say]"); if (tt){ const t = tt.dataset.tts || tt.dataset.say; const v = S.voice[keyOf(t)]; if (v && tt.dataset.say == null) return; speakTTS(t); return; }
+      const hr = e.target.closest("[data-hear]");
+      if (hr){ await add("msg", { kind:"hear", text:hr.dataset.hear, en:hr.dataset.en }); toast(`Asked ${partnerName()} to record it.`); return; }
+      const q = L.step === "quiz" ? L.qs[L.qi] : null;
+      const op = e.target.closest("[data-opt]");
+      if (op && q && L.ans == null){ L.ans = +op.dataset.opt; L.ok = q.opts[L.ans] === q.answer; if (L.ok) L.score++; render(); return; }
+      const pk = e.target.closest("[data-pick]");
+      if (pk && q && L.ans == null){ const i = +pk.dataset.pick; if (!q.picked.includes(i)) q.picked.push(i); render(); return; }
+      const up = e.target.closest("[data-unpick]");
+      if (up && q && L.ans == null){ q.picked = q.picked.filter(i => i !== +up.dataset.unpick); render(); return; }
+      const b = e.target.closest("[data-l]"); if (!b) return;
+      const a = b.dataset.l;
+      if (a === "list"){ L = null; render(); window.scrollTo(0,0); return; }
+      if (a === "quiz"){ Object.assign(L, { step:"quiz", qs: buildQuiz(les), qi:0, score:0, ans:null, spoke:false }); render(); window.scrollTo(0,0); return; }
+      if (a === "check"){ const said = q.picked.map(i => q.tiles.find(t => t.i === i).w).join(" "); L.ans = 0; L.ok = norm(said) === norm(q.answer); if (L.ok) L.score++; render(); return; }
+      if (a === "next"){
+        if (L.qi + 1 < L.qs.length){ L.qi++; L.ans = null; L.spoke = false; render(); return; }
+        L.step = "done"; render(); window.scrollTo(0,0);
+        await add("msg", { kind:"lesson", text: les.title, en:`${L.score} of ${L.qs.length} right`, lesson: les.id, score: L.score, total: L.qs.length });
+        return;
+      }
+      if (a === "nextles"){ const n = nextLesson(); L = n ? { id:n.id, step:"learn" } : null; render(); window.scrollTo(0,0); }
+    };
+  }
+
   // Simple spaced practice, kept on this phone.
   function practice(){
     const boxes = getJ(`usap-box-${pair}`, {});
@@ -780,6 +974,7 @@ dialog::backdrop{background:rgba(10,5,25,.7)}
     if (ev.type === "react") t = `${ev.who} reacted ${d.emoji}`;
     else if (d.kind === "reply") t = `${ev.who} replied${d.dur ? " with a voice clip" : ""}: ${d.text || ""}`;
     else if (d.kind === "said") t = `${ev.who} said today's phrase to you!`;
+    else if (d.kind === "lesson") t = `${ev.who} finished a lesson: ${d.text}. Send a ❤️!`;
     else t = `${ev.who}${label(d) ? " · " + label(d) : ""}: ${d.text || "voice clip"}`;
     $("#actText").textContent = t.length > 90 ? t.slice(0, 88) + "…" : t;
     actTarget = ev.type === "react" ? d.target : ev.id;
